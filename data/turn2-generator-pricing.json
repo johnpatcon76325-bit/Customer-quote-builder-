@@ -1,0 +1,77 @@
+{
+  "company": "Turn2 Electric",
+  "license": "NC Electrical License #34860",
+  "source": "Service Fusion (companyServices, companyInventory, recent Generator Estimates)",
+  "extracted_at": "2026-12-11",
+  "standard_discount_pct": 10,
+  "card_processing_fee_pct": 4,
+  "tax_policy": "NON (capital improvement) on turnkey standby installs; 7.5% NC sales/service tax on portable/equipment-only",
+  "turnkey_standby": {
+    "kohler_air_cooled": [
+      { "kw": 12, "name": "12kW Kohler Air Cooled Turnkey Install", "catalog_price": 14500, "cost": 5250 },
+      { "kw": 14, "name": "14kW Kohler Air Cooled Turnkey Install (100A/200A)", "catalog_price": 15596, "cost": 5643 },
+      { "kw": 20, "name": "20kW Kohler Air Cooled Turnkey Install", "catalog_price": 17150.99, "cost": 8575.55 },
+      { "kw": 26, "name": "26kW Kohler Air Cooled Turnkey Install (200A ATS)", "catalog_price": 17250, "real_quote_range": [14960, 17050], "typical_cost": 8980 }
+    ],
+    "kohler_liquid_cooled": [
+      { "kw": 24, "name": "24kW Kohler Liquid Cooled Turnkey Install", "catalog_price": 29750, "cost": 19785 },
+      { "kw": 30, "name": "30kW Kohler Liquid Cooled (Electrical Only)", "catalog_price": 24500, "cost": 0 },
+      { "kw": 48, "name": "48kW Kohler Liquid Cooled Turnkey Install", "catalog_price": 36720, "cost": 1500 }
+    ],
+    "generac_air_cooled": [
+      { "kw": 14, "name": "14kW Generac Air Cooled Turnkey Install", "catalog_price": 14000 },
+      { "kw": 18, "name": "18kW Generac Air Cooled Turnkey Install", "catalog_price": 14000, "real_quote": 14150, "cost": 9080 },
+      { "kw": 22, "name": "22kW Generac Air Cooled Turnkey Install", "catalog_price": 15400, "cost": 8008 },
+      { "kw": 24, "name": "24kW Generac Air Cooled Turnkey Install", "catalog_price": 16250 },
+      { "kw": 26, "name": "26kW Generac Air Cooled Turnkey Install", "catalog_price": 17650 },
+      { "kw": 28, "name": "28kW Generac Air Cooled Turnkey Install", "catalog_price": 18900, "cost": 9450 }
+    ],
+    "generac_liquid_cooled": [
+      { "kw": 38, "name": "38kW Generac Liquid Cooled", "catalog_price": 19085.25, "cost": 13130.88 },
+      { "kw": 45, "name": "45kW Generac Liquid Cooled", "catalog_price": 24300, "cost": 17522.65 }
+    ]
+  },
+  "portable_interlock": [
+    { "name": "30A Portable Generator Circuit (Inlet Box + Interlock)", "price": 850 },
+    { "name": "50A Portable Generator Plug Install (Inlet + 25ft Cord + Permit)", "price": 1200 },
+    { "name": "30A Generator Cable (25ft)", "price": 165 },
+    { "name": "50A Generator Cable (10ft)", "price": 195 }
+  ],
+  "electrical_and_ats_addons": [
+    { "name": "Additional 200A Kohler ATS (Required for 400A Service, w/ SAK)", "price": 1350, "real_quote_range": [1135, 1350] },
+    { "name": "Additional Transfer Switch (Generic/Generac)", "price": 1180 },
+    { "name": "200A Service Upgrade for ATS", "price": 1500, "real_quote": 1275 },
+    { "name": "400A Service Upgrade for ATS", "price": 2200 },
+    { "name": "100A Sub Panel Replacement", "price": 1000 },
+    { "name": "Kohler Load Shed Module (PSP SAC-60 / Hot Tub / A/C)", "price": 300 },
+    { "name": "Kohler PSP SAK-24 Module", "price": 300 },
+    { "name": "Generac 50A Smart Management Module (SMM)", "price": 275, "catalog_alt": 325 },
+    { "name": "Generac 100A Smart Management Module (SMM)", "price": 550, "catalog_alt": 700 }
+  ],
+  "gas_and_site_addons": [
+    { "name": "Natural Gas Installation (up to 15ft)", "price": 1500, "real_quote_range": [1150, 1500] },
+    { "name": "Propane / LP Gas Installation (up to 15ft)", "price": 1250 },
+    { "name": "Additional Gas Run Footage (per 10ft over 15ft)", "price": 150, "real_quote_alt": 375 },
+    { "name": "2lb Gas Meter Upgrade Prep", "price": 325, "catalog_alt": 375 },
+    { "name": "Norgas Regulator Installation", "price": 275 },
+    { "name": "Trenching Fee (1-25ft)", "price": 375 },
+    { "name": "Trenching Fee (Extended >25ft)", "price": 600 },
+    { "name": "Gas Bonding (<25ft / 25-50ft / >50ft)", "prices": [400, 500, 600] },
+    { "name": "Custom Concrete Generator Pad (vs standard precast)", "price": 1000 }
+  ],
+  "warranties_and_options": [
+    { "name": "Kohler 5-Year Standard Warranty", "price": 0 },
+    { "name": "Kohler 10-Year Extended Warranty", "price": 1400, "real_quote": 1000 },
+    { "name": "Generac Years 6-10 Extended Warranty (10yr total)", "price": 1100 },
+    { "name": "1st Year Annual Maintenance", "price": 0 },
+    { "name": "Lifetime Craftsmanship Warranty (Labor)", "price": 0 },
+    { "name": "Eaton Premium Whole-Home Surge Protector", "price": 350 },
+    { "name": "EMP Shield - Generator", "price": 595 },
+    { "name": "Kohler Hardwired Monitoring", "price": 135 },
+    { "name": "Kohler Cellular Monitoring Kit", "price": 399 },
+    { "name": "Kohler Cold Weather Kit", "price": 650 },
+    { "name": "Kohler Custom Color Enclosure Upgrade", "price": 630 },
+    { "name": "Kohler Mossy Oak Camo Upgrade", "price": 1000 },
+    { "name": "City of Raleigh Permit Upcharge (vs standard $225-$275)", "price": 450, "full_raleigh_fee": 725 }
+  ]
+}
