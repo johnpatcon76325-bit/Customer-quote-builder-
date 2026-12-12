@@ -4,11 +4,13 @@ import type { Lead } from "../src/lib/types.ts"
 import { answered } from "./helpers.ts"
 
 const lead: Lead = {
-  name: "Mary Anne Smith",
+  firstName: "Mary Anne",
+  lastName: "Smith",
   phone: "9195550148",
   email: "mary@example.com",
   street: "14 Oak Lane",
   city: "Cary",
+  state: "NC",
   zip: "27513",
   notes: "",
 }
@@ -113,11 +115,50 @@ describe("Service Fusion bridge", () => {
     expect(emailLookup?.authorization).toBe("Bearer token-abc")
     expect(phoneLookup?.url).toContain("filters%5Bphone%5D=9195550148")
     expect(createCustomer?.method).toBe("POST")
-    expect(JSON.parse(createCustomer?.body ?? "{}")).toMatchObject({ customer_name: "Mary Anne Smith" })
+    expect(createCustomer?.url).toBe("https://api.servicefusion.com/v1/customers")
+    expect(JSON.parse(createCustomer?.body ?? "{}")).toMatchObject({
+      customer_name: "Mary Anne Smith",
+      contacts: [
+        {
+          fname: "Mary Anne",
+          lname: "Smith",
+          is_primary: true,
+          phones: [{ phone: "(919) 555-0148", type: "Mobile" }],
+          emails: [{ email: "mary@example.com", class: "Personal" }],
+        },
+      ],
+      locations: [
+        {
+          street_1: "14 Oak Lane",
+          city: "Cary",
+          state_prov: "NC",
+          postal_code: "27513",
+          is_primary: true,
+        },
+      ],
+    })
     expect(createEstimate?.url).toBe("https://api.servicefusion.com/v1/estimates")
     expect(createEstimate?.authorization).toBe("Bearer token-abc")
-    const estimate = JSON.parse(createEstimate?.body ?? "{}") as { customer_name: string; status: string; source: string; services: Array<{ name: string; rate: number }>; tech_notes: string }
+    const estimate = JSON.parse(createEstimate?.body ?? "{}") as {
+      customer_name: string
+      contact_first_name: string
+      contact_last_name: string
+      street_1: string
+      city: string
+      state_prov: string
+      postal_code: string
+      status: string
+      source: string
+      services: Array<{ name: string; rate: number }>
+      tech_notes: string
+    }
     expect(estimate.customer_name).toBe("44")
+    expect(estimate.contact_first_name).toBe("Mary Anne")
+    expect(estimate.contact_last_name).toBe("Smith")
+    expect(estimate.street_1).toBe("14 Oak Lane")
+    expect(estimate.city).toBe("Cary")
+    expect(estimate.state_prov).toBe("NC")
+    expect(estimate.postal_code).toBe("27513")
     expect(estimate.status).toBe("Pending Review")
     expect(estimate.source).toBe("Virtual Generator Quote Builder")
     expect(estimate.services.find((service) => service.name.includes("14kW Kohler"))?.rate).toBe(15596)
@@ -162,5 +203,70 @@ describe("Service Fusion bridge", () => {
     const response = await post({ lead, answers: answered(), company_website: "https://spam.example" }, fetchImpl)
     expect(response.status).toBe(200)
     expect(fetchImpl.calls).toHaveLength(0)
+  })
+
+  it.each<[Partial<Lead>, string]>([
+    [{ firstName: "" }, "Add your first name."],
+    [{ lastName: "" }, "Add your last name."],
+    [{ phone: "555" }, "Use a 10-digit mobile number."],
+    [{ email: "not-an-email" }, "Add a real email."],
+    [{ street: "" }, "Add the street address."],
+    [{ city: "" }, "Add the city."],
+    [{ state: "N" }, "Use a 2-letter state."],
+    [{ zip: "2751" }, "Use a 5-digit ZIP."],
+  ])("rejects step 1 contact info before calling Service Fusion (%j)", async (patch, message) => {
+    const fetchImpl = mockFetch([])
+    const response = await post({ lead: { ...lead, ...patch }, answers: answered() }, fetchImpl)
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({ ok: false, error: message })
+    expect(fetchImpl.calls).toHaveLength(0)
+  })
+
+  it("maps a legacy full name onto Service Fusion and defaults a missing state to NC", async () => {
+    const fetchImpl = mockFetch([
+      () => ({ status: 200, body: { access_token: "token-abc", expires_in: 3600 } }),
+      () => ({ status: 200, body: { items: [] } }),
+      () => ({ status: 200, body: { items: [] } }),
+      () => ({ status: 201, body: { id: 44, customer_name: "Mary Anne Smith" } }),
+      () => ({ status: 201, body: { id: 90, number: "E-1010" } }),
+    ])
+    const response = await post(
+      {
+        lead: {
+          name: "Mary Anne Smith",
+          phone: "9195550148",
+          email: "mary@example.com",
+          street: "14 Oak Lane",
+          city: "Cary",
+          zip: "27513",
+        },
+        answers: answered(),
+      },
+      fetchImpl,
+      { ...env, GHL_WEBHOOK_URL: undefined },
+    )
+    expect(response.status).toBe(200)
+    const createCustomer = fetchImpl.calls.find((call) => call.method === "POST" && call.url.endsWith("/v1/customers"))
+    expect(JSON.parse(createCustomer?.body ?? "{}")).toMatchObject({
+      customer_name: "Mary Anne Smith",
+      contacts: [
+        {
+          fname: "Mary Anne",
+          lname: "Smith",
+          phones: [{ phone: "(919) 555-0148", type: "Mobile" }],
+          emails: [{ email: "mary@example.com", class: "Personal" }],
+        },
+      ],
+      locations: [{ street_1: "14 Oak Lane", city: "Cary", state_prov: "NC", postal_code: "27513" }],
+    })
+    const createEstimate = fetchImpl.calls.find((call) => call.url.endsWith("/v1/estimates"))
+    expect(JSON.parse(createEstimate?.body ?? "{}")).toMatchObject({
+      contact_first_name: "Mary Anne",
+      contact_last_name: "Smith",
+      street_1: "14 Oak Lane",
+      city: "Cary",
+      state_prov: "NC",
+      postal_code: "27513",
+    })
   })
 })

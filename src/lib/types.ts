@@ -51,12 +51,17 @@ export interface Answers {
   coldWeather: boolean
 }
 
+export const WIZARD_LABELS = ["Contact", "Home", "Loads", "Site", "Photos", "Package"] as const
+export const QUOTE_STEP = WIZARD_LABELS.length
+
 export interface Lead {
-  name: string
+  firstName: string
+  lastName: string
   phone: string
   email: string
   street: string
   city: string
+  state: string
   zip: string
   notes: string
 }
@@ -102,5 +107,15 @@ export function emptyAnswers(): Answers {
 }
 
 export function emptyLead(): Lead {
-  return { name: "", phone: "", email: "", street: "", city: "", zip: "", notes: "" }
+  return {
+    firstName: "",
+    lastName: "",
+    phone: "",
+    email: "",
+    street: "",
+    city: "",
+    state: "NC",
+    zip: "",
+    notes: "",
+  }
 }

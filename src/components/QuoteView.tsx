@@ -3,6 +3,7 @@ import { CARD_FEE_PERCENT, COMPANY, LICENSE, VIRTUAL_ESTIMATE_BANNER } from "../
 import { formatMoney } from "../lib/money.ts"
 import { PHOTO_SLOTS } from "../lib/options.ts"
 import type { Quote, QuoteSection } from "../lib/quote.ts"
+import { customerReady, formatServiceAddress, fullName } from "../lib/lead.ts"
 import { buildApiPreview } from "../lib/sf/payload.ts"
 import { buildSmsSummary } from "../lib/sms.ts"
 import type { Answers, Lead } from "../lib/types.ts"
@@ -29,6 +30,7 @@ export function QuoteView({
   photos,
   endpoint,
   onRestart,
+  onEditCustomer,
 }: {
   quote: Quote
   answers: Answers
@@ -37,8 +39,8 @@ export function QuoteView({
   photos: Partial<Record<string, SlotPhoto>>
   endpoint: string
   onRestart: () => void
+  onEditCustomer: () => void
 }) {
-  const [errors, setErrors] = useState<Partial<Record<keyof Lead, string>>>({})
   const [honeypot, setHoneypot] = useState("")
   const [sending, setSending] = useState(false)
   const [submitError, setSubmitError] = useState("")
@@ -52,16 +54,6 @@ export function QuoteView({
   )
   const demo = !endpoint
 
-  function edit(key: keyof Lead, value: string) {
-    onLead({ [key]: value })
-    setErrors((current) => {
-      if (!current[key]) return current
-      const next = { ...current }
-      delete next[key]
-      return next
-    })
-  }
-
   async function copy(text: string, label: string) {
     try {
       await navigator.clipboard.writeText(text)
@@ -71,23 +63,11 @@ export function QuoteView({
     }
   }
 
-  function validate(): boolean {
-    const next: Partial<Record<keyof Lead, string>> = {}
-    if (!lead.name.trim()) next.name = "Add your name."
-    if (lead.phone.replace(/\D/g, "").length < 10) next.phone = "Use a 10-digit phone number."
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.email.trim())) next.email = "Add a real email."
-    if (!lead.street.trim()) next.street = "Add the street address."
-    if (!lead.city.trim()) next.city = "Add the city."
-    if (!/^\d{5}(?:-\d{4})?$/.test(lead.zip.trim())) next.zip = "Use a 5-digit ZIP."
-    setErrors(next)
-    return Object.keys(next).length === 0
-  }
-
   async function onSubmit(event: FormEvent) {
     event.preventDefault()
     setSubmitError("")
-    if (!validate()) {
-      document.getElementById("lead-form")?.scrollIntoView({ behavior: "smooth", block: "start" })
+    if (!customerReady(lead)) {
+      onEditCustomer()
       return
     }
     if (demo) {
@@ -132,6 +112,24 @@ export function QuoteView({
             {new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}
             <span className="mt-1 block">Virtual quote</span>
           </p>
+        </div>
+        <div className="mt-5 flex items-start justify-between gap-3 border-t border-line pt-4">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">Customer</p>
+            <p className="mt-1 text-lg font-semibold leading-snug">{fullName(lead)}</p>
+            <p className="mt-1 text-sm leading-snug">{formatServiceAddress(lead)}</p>
+            <p className="mt-1 text-sm text-muted">{lead.phone}</p>
+            <p className="text-sm text-muted">{lead.email}</p>
+          </div>
+          {result ? null : (
+            <button
+              type="button"
+              className="no-print min-h-12 shrink-0 rounded-xl border border-line bg-white px-4 text-sm font-semibold"
+              onClick={onEditCustomer}
+            >
+              Edit
+            </button>
+          )}
         </div>
         <h1 className="mt-5 font-serif text-[1.7rem] leading-tight">{quote.headline}</h1>
         <p className="mt-3 font-serif text-5xl leading-none tabular-nums">{formatMoney(quote.totalCents)}</p>
@@ -233,26 +231,6 @@ export function QuoteView({
           </Note>
         ) : (
           <>
-            <Field label="Name" error={errors.name}>
-              <input className={controlClass} autoComplete="name" value={lead.name} onChange={(event) => edit("name", event.target.value)} />
-            </Field>
-            <Field label="Phone" error={errors.phone}>
-              <input className={controlClass} inputMode="tel" autoComplete="tel" value={lead.phone} onChange={(event) => edit("phone", event.target.value)} />
-            </Field>
-            <Field label="Email" error={errors.email}>
-              <input className={controlClass} inputMode="email" autoComplete="email" value={lead.email} onChange={(event) => edit("email", event.target.value)} />
-            </Field>
-            <Field label="Street address" error={errors.street}>
-              <input className={controlClass} autoComplete="street-address" value={lead.street} onChange={(event) => edit("street", event.target.value)} />
-            </Field>
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="City" error={errors.city}>
-                <input className={controlClass} autoComplete="address-level2" value={lead.city} onChange={(event) => edit("city", event.target.value)} />
-              </Field>
-              <Field label="ZIP" error={errors.zip}>
-                <input className={controlClass} inputMode="numeric" autoComplete="postal-code" value={lead.zip} onChange={(event) => edit("zip", event.target.value)} />
-              </Field>
-            </div>
             <Field label="Notes for the estimator" hint="Gate codes, dogs, HOA, anything we should know.">
               <textarea className={`${controlClass} min-h-24 py-3`} value={lead.notes} onChange={(event) => onLead({ notes: event.target.value })} />
             </Field>
@@ -271,7 +249,7 @@ export function QuoteView({
           </>
         )}
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="min-h-11 rounded-xl border border-line bg-white px-3 text-sm font-semibold" onClick={() => void copy(buildSmsSummary(quote, lead.name), "SMS copied")}>
+          <button type="button" className="min-h-11 rounded-xl border border-line bg-white px-3 text-sm font-semibold" onClick={() => void copy(buildSmsSummary(quote, lead), "SMS copied")}>
             Copy SMS summary
           </button>
           <button type="button" className="min-h-11 rounded-xl border border-line bg-white px-3 text-sm font-semibold" onClick={() => window.print()}>

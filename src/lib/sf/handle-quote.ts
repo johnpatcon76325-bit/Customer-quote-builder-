@@ -1,4 +1,5 @@
 import { DEFAULT_ESTIMATE_STATUS, SOURCE_NAME } from "../catalog.ts"
+import { canonicalizeLead, firstCustomerError, fullName, validateCustomer } from "../lead.ts"
 import { buildQuote } from "../quote.ts"
 import { buildSmsSummary } from "../sms.ts"
 import { emptyAnswers, type Answers, type Lead, type PhotoAttachment } from "../types.ts"
@@ -7,7 +8,6 @@ import {
   buildEstimateBody,
   customerLookupUrl,
   customerPhoneLookupUrl,
-  digits,
   type SfCustomerBody,
   type SfEstimateBody,
 } from "./payload.ts"
@@ -23,7 +23,7 @@ export interface BridgeEnv {
 }
 
 export interface QuoteRequestBody {
-  lead?: Partial<Lead>
+  lead?: Partial<Lead> & { name?: string }
   answers?: Partial<Answers>
   photos?: PhotoAttachment[]
   company_website?: string
@@ -171,27 +171,13 @@ function isCustomer(value: unknown): value is { id: number; customer_name: strin
   return isRecord(value) && typeof value.id === "number" && typeof value.customer_name === "string"
 }
 
-function normalizeLead(input: Partial<Lead> | undefined): Lead {
-  return {
-    name: input?.name?.trim() ?? "",
-    phone: input?.phone?.trim() ?? "",
-    email: input?.email?.trim() ?? "",
-    street: input?.street?.trim() ?? "",
-    city: input?.city?.trim() ?? "",
-    zip: input?.zip?.trim() ?? "",
-    notes: input?.notes?.trim() ?? "",
-  }
-}
-
 function normalizeAnswers(input: Partial<Answers> | undefined): Answers {
   return { ...emptyAnswers(), ...input }
 }
 
 function validate(lead: Lead, answers: Answers): string | null {
-  if (!lead.name) return "Name is required."
-  if (digits(lead.phone).length < 10) return "A 10-digit phone number is required."
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(lead.email)) return "A valid email is required."
-  if (!lead.street || !lead.city || !/^\d{5}(?:-\d{4})?$/.test(lead.zip)) return "Street, city, and ZIP are required."
+  const customerError = firstCustomerError(validateCustomer(lead))
+  if (customerError) return customerError
   if (!answers.sqft) return "Home size is required."
   if (!answers.serviceAmps || !answers.panelLocation || !answers.municipality) return "Electrical service answers are required."
   if (!answers.acCount) return "The number of A/C or heat pump units is required."
@@ -275,7 +261,7 @@ export async function handleQuoteRequest(
     }
     if (body.company_website) return json({ ok: true, ignored: true }, 200, headers)
 
-    const lead = normalizeLead(body.lead)
+    const lead = canonicalizeLead(body.lead)
     const answers = normalizeAnswers(body.answers)
     const problem = validate(lead, answers)
     if (problem) return json({ ok: false, error: problem }, 400, headers)
@@ -325,10 +311,10 @@ export async function handleQuoteRequest(
         env.GHL_WEBHOOK_URL.trim(),
         {
           source: env.SF_SOURCE || SOURCE_NAME,
-          lead,
+          lead: { ...lead, name: fullName(lead) },
           total: quote.totalCents / 100,
           package: quote.headline,
-          smsSummary: buildSmsSummary(quote, lead.name),
+          smsSummary: buildSmsSummary(quote, lead),
           estimateId,
           estimateNumber,
           photos: photos.map((photo) => ({
