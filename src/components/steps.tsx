@@ -16,11 +16,158 @@ import {
   TRENCH_CHOICES,
 } from "../lib/options.ts"
 import { buildQuote, type Quote } from "../lib/quote.ts"
-import type { Answers, Cooling } from "../lib/types.ts"
-import { BreakerSketch, Note, OptionButton, SectionTitle } from "./ui.tsx"
+import type { Answers, Cooling, Lead } from "../lib/types.ts"
+import { BreakerSketch, Field, Note, OptionButton, SectionTitle, controlClass } from "./ui.tsx"
 
 function set<K extends keyof Answers>(onChange: (patch: Partial<Answers>) => void, key: K, value: Answers[K]) {
   onChange({ [key]: value })
+}
+
+const fieldClass = `${controlClass} aria-invalid:border-copper`
+
+export function StepCustomer({
+  lead,
+  errors,
+  onChange,
+  onContinue,
+}: {
+  lead: Lead
+  errors: Partial<Record<keyof Lead, string>>
+  onChange: (patch: Partial<Lead>) => void
+  onContinue: () => void
+}) {
+  return (
+    <form
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault()
+        onContinue()
+      }}
+    >
+      <SectionTitle eyebrow="Step 1 of 6" title="Let's start with you">
+        Turn 2 Electric sends the estimate to this name and the address where the generator will be installed.
+      </SectionTitle>
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="First name" error={errors.firstName}>
+            <input
+              id="customer-firstName"
+              className={fieldClass}
+              autoComplete="given-name"
+              autoCapitalize="words"
+              autoFocus
+              aria-invalid={Boolean(errors.firstName)}
+              value={lead.firstName}
+              onChange={(event) => onChange({ firstName: event.target.value })}
+            />
+          </Field>
+          <Field label="Last name" error={errors.lastName}>
+            <input
+              id="customer-lastName"
+              className={fieldClass}
+              autoComplete="family-name"
+              autoCapitalize="words"
+              aria-invalid={Boolean(errors.lastName)}
+              value={lead.lastName}
+              onChange={(event) => onChange({ lastName: event.target.value })}
+            />
+          </Field>
+        </div>
+        <Field label="Mobile phone" error={errors.phone}>
+          <input
+            id="customer-phone"
+            className={fieldClass}
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="(919) 555-0100"
+            aria-invalid={Boolean(errors.phone)}
+            value={lead.phone}
+            onChange={(event) => onChange({ phone: event.target.value })}
+          />
+        </Field>
+        <Field label="Email" error={errors.email}>
+          <input
+            id="customer-email"
+            className={fieldClass}
+            type="email"
+            inputMode="email"
+            autoComplete="email"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="you@email.com"
+            aria-invalid={Boolean(errors.email)}
+            value={lead.email}
+            onChange={(event) => onChange({ email: event.target.value })}
+          />
+        </Field>
+        <div className="space-y-3 rounded-2xl border border-line bg-card p-3">
+          <p className="text-sm font-semibold">Service address</p>
+          <Field label="Street" error={errors.street}>
+            <input
+              id="customer-street"
+              className={fieldClass}
+              autoComplete="street-address"
+              autoCapitalize="words"
+              placeholder="123 Main St"
+              aria-invalid={Boolean(errors.street)}
+              value={lead.street}
+              onChange={(event) => onChange({ street: event.target.value })}
+            />
+          </Field>
+          <Field label="City" error={errors.city}>
+            <input
+              id="customer-city"
+              className={fieldClass}
+              autoComplete="address-level2"
+              autoCapitalize="words"
+              placeholder="Cary"
+              aria-invalid={Boolean(errors.city)}
+              value={lead.city}
+              onChange={(event) => onChange({ city: event.target.value })}
+            />
+          </Field>
+          <div className="grid grid-cols-5 gap-2">
+            <div className="col-span-2">
+              <Field label="State" error={errors.state}>
+                <input
+                  id="customer-state"
+                  className={`${fieldClass} text-center uppercase tracking-widest`}
+                  autoComplete="address-level1"
+                  autoCapitalize="characters"
+                  inputMode="text"
+                  maxLength={2}
+                  spellCheck={false}
+                  aria-invalid={Boolean(errors.state)}
+                  value={lead.state}
+                  onChange={(event) => onChange({ state: event.target.value })}
+                />
+              </Field>
+            </div>
+            <div className="col-span-3">
+              <Field label="ZIP" error={errors.zip}>
+                <input
+                  id="customer-zip"
+                  className={fieldClass}
+                  inputMode="numeric"
+                  autoComplete="postal-code"
+                  enterKeyHint="go"
+                  maxLength={10}
+                  spellCheck={false}
+                  placeholder="27513"
+                  aria-invalid={Boolean(errors.zip)}
+                  value={lead.zip}
+                  onChange={(event) => onChange({ zip: event.target.value })}
+                />
+              </Field>
+            </div>
+          </div>
+        </div>
+      </div>
+    </form>
+  )
 }
 
 function Toggle({ selected, title, onClick }: { selected: boolean; title: string; onClick: () => void }) {
@@ -41,7 +188,7 @@ function Toggle({ selected, title, onClick }: { selected: boolean; title: string
 export function StepHome({ answers, onChange }: { answers: Answers; onChange: (patch: Partial<Answers>) => void }) {
   return (
     <div>
-      <SectionTitle eyebrow="Step 1 of 5" title="Your home and the electrical service">
+      <SectionTitle eyebrow="Step 2 of 6" title="Your home and the electrical service">
         A guess is fine. The panel photo lets us confirm it without a truck roll.
       </SectionTitle>
       <div className="space-y-6">
@@ -144,7 +291,7 @@ const APPLIANCES: Array<{ key: "electricRange" | "electricDryer" | "electricWate
 export function StepLoads({ answers, onChange, quote }: { answers: Answers; onChange: (patch: Partial<Answers>) => void; quote: Quote }) {
   return (
     <div>
-      <SectionTitle eyebrow="Step 2 of 5" title="What has to run in an outage?">
+      <SectionTitle eyebrow="Step 3 of 6" title="What has to run in an outage?">
         A generator either covers every load at once, or an automatic module pauses the heavy ones. That rule is NEC 702.4.
       </SectionTitle>
       <div className="space-y-6">
@@ -214,7 +361,7 @@ function SizingCard({ quote }: { quote: Quote }) {
 export function StepSite({ answers, onChange }: { answers: Answers; onChange: (patch: Partial<Answers>) => void }) {
   return (
     <div>
-      <SectionTitle eyebrow="Step 3 of 5" title="Fuel and the path to the pad">
+      <SectionTitle eyebrow="Step 4 of 6" title="Fuel and the path to the pad">
         Gas includes the first 15 feet. Each extra 10 feet is $150, priced at the top of the range you pick.
       </SectionTitle>
       <div className="space-y-6">
@@ -277,7 +424,7 @@ export function StepPhotos({
 }) {
   return (
     <div>
-      <SectionTitle eyebrow="Step 4 of 5" title="Four photos, if you can take them">
+      <SectionTitle eyebrow="Step 5 of 6" title="Four photos, if you can take them">
         Optional, and they are the difference between a two-minute desk review and a site visit. Tap a card to use the camera.
       </SectionTitle>
       <div className="grid gap-3">
@@ -375,7 +522,7 @@ export function StepPackage({ answers, onChange, quote }: { answers: Answers; on
 
   return (
     <div>
-      <SectionTitle eyebrow="Step 5 of 5" title="Pick a package">
+      <SectionTitle eyebrow="Step 6 of 6" title="Pick a package">
         Compare the recommended air-cooled installs. Liquid-cooled is there for larger homes, and a portable interlock is the budget path.
       </SectionTitle>
       <div className="space-y-6">

@@ -5,11 +5,13 @@ import type { Lead } from "../src/lib/types.ts"
 import { answered } from "./helpers.ts"
 
 const lead: Lead = {
-  name: "Mary Anne Smith",
+  firstName: "Mary Anne",
+  lastName: "Smith",
   phone: "(919) 555-0148",
   email: "mary@example.com",
   street: "14 Oak Lane",
   city: "Cary",
+  state: "NC",
   zip: "27513",
   notes: "Gate code 1234",
 }
@@ -76,6 +78,13 @@ describe("Service Fusion payload builder", () => {
     expect(estimate.other_charges).toBeUndefined()
     expect(estimate.tech_notes).toContain("NEC 702.4")
     expect(estimate.tech_notes).toContain("Second 200A ATS: required")
+    expect(estimate.street_1).toBe("14 Oak Lane")
+    expect(estimate.city).toBe("Cary")
+    expect(estimate.postal_code).toBe("27513")
+    expect(estimate.tech_notes).toContain("Mary Anne Smith")
+    expect(estimate.tech_notes).toContain("(919) 555-0148")
+    expect(estimate.tech_notes).toContain("mary@example.com")
+    expect(estimate.tech_notes).toContain("14 Oak Lane, Cary, NC 27513")
     expect(estimate.tech_notes).toContain("Gate code 1234")
     expect(estimate.tech_notes).toContain("Main Electrical Panel — Door Open")
     expect(estimate.tech_notes).not.toContain("data:image")
@@ -121,6 +130,27 @@ describe("Service Fusion payload builder", () => {
     })
     expect(estimateStep?.body).toMatchObject({ status: "Pending Review", source: "Virtual Generator Quote Builder" })
     expect(preview.sms).toContain("Turn 2 Electric")
+    expect(preview.sms).toContain("Mary Anne Smith")
+    expect(preview.sms).toContain("(919) 555-0148")
+    expect(preview.sms).toContain("mary@example.com")
+    expect(preview.sms).toContain("14 Oak Lane, Cary, NC 27513")
     expect(preview.sms).toContain("NC Electrical License #34860")
+  })
+
+  it("sends the service state from step 1 and defaults a blank state to NC", () => {
+    const moved = buildCustomerBody({ ...lead, state: "sc", phone: "9195550148" })
+    expect(moved.customer_name).toBe("Mary Anne Smith")
+    expect(moved.contacts[0]?.phones[0]?.phone).toBe("(919) 555-0148")
+    expect(moved.locations[0]?.state_prov).toBe("SC")
+    const estimate = buildEstimateBody({
+      customerName: "4812",
+      quote: buildQuote(answered()),
+      answers: answered(),
+      lead: { ...lead, state: "sc" },
+    })
+    expect(estimate.state_prov).toBe("SC")
+    expect(estimate.contact_first_name).toBe("Mary Anne")
+    expect(estimate.contact_last_name).toBe("Smith")
+    expect(buildCustomerBody({ ...lead, state: "" }).locations[0]?.state_prov).toBe("NC")
   })
 })

@@ -6,6 +6,7 @@ import {
   SOURCE_NAME,
   VIRTUAL_ESTIMATE_BANNER,
 } from "../catalog.ts"
+import { formatPhone, formatServiceAddress, fullName, phoneDigits, serviceState } from "../lead.ts"
 import { formatMoney } from "../money.ts"
 import { electricalRunLabel, gasDistanceLabel, panelLabel, type Quote, type QuoteLine } from "../quote.ts"
 import { buildSmsSummary } from "../sms.ts"
@@ -41,7 +42,7 @@ export interface SfCustomerBody {
   locations: Array<{
     street_1: string
     city: string
-    state_prov: "NC"
+    state_prov: string
     postal_code: string
     country: "USA"
     nickname: "Home"
@@ -61,7 +62,7 @@ export interface SfEstimateBody {
   contact_last_name: string
   street_1: string
   city: string
-  state_prov: "NC"
+  state_prov: string
   postal_code: string
   services: SfServiceLine[]
   other_charges?: SfOtherCharge[]
@@ -75,13 +76,24 @@ export function splitName(full: string): { fname: string; lname: string } {
 }
 
 export function digits(phone: string): string {
-  return phone.replace(/\D/g, "")
+  return phoneDigits(phone)
+}
+
+export function contactNames(lead: Pick<Lead, "firstName" | "lastName">): { fname: string; lname: string } {
+  const fname = lead.firstName.trim()
+  const lname = lead.lastName.trim()
+  if (!fname && !lname) return splitName("")
+  return { fname: fname || "Homeowner", lname: lname || "Customer" }
+}
+
+function sfPhone(phone: string): string {
+  return phoneDigits(phone).length === 10 ? formatPhone(phone) : phone.trim()
 }
 
 export function buildCustomerBody(lead: Lead): SfCustomerBody {
-  const { fname, lname } = splitName(lead.name)
+  const { fname, lname } = contactNames(lead)
   return {
-    customer_name: lead.name.trim(),
+    customer_name: fullName(lead) || "Homeowner",
     private_notes: `Created by the ${COMPANY} ${SOURCE_NAME}.`,
     is_taxable: false,
     contacts: [
@@ -89,7 +101,7 @@ export function buildCustomerBody(lead: Lead): SfCustomerBody {
         fname,
         lname,
         is_primary: true,
-        phones: [{ phone: lead.phone.trim(), type: "Mobile" }],
+        phones: [{ phone: sfPhone(lead.phone), type: "Mobile" }],
         emails: [{ email: lead.email.trim(), class: "Personal" }],
       },
     ],
@@ -97,7 +109,7 @@ export function buildCustomerBody(lead: Lead): SfCustomerBody {
       {
         street_1: lead.street.trim(),
         city: lead.city.trim(),
-        state_prov: "NC",
+        state_prov: serviceState(lead.state),
         postal_code: lead.zip.trim(),
         country: "USA",
         nickname: "Home",
@@ -168,10 +180,10 @@ export function buildTechNotes(input: {
     quote.taxNote,
     "",
     "Homeowner",
-    `Name: ${lead.name.trim() || "—"}`,
-    `Phone: ${lead.phone.trim() || "—"}`,
+    `Name: ${fullName(lead) || "—"}`,
+    `Phone: ${sfPhone(lead.phone) || "—"}`,
     `Email: ${lead.email.trim() || "—"}`,
-    `Address: ${[lead.street, lead.city, lead.zip].filter((part) => part.trim()).join(", ") || "—"}`,
+    `Address: ${formatServiceAddress(lead) || "—"}`,
     lead.notes.trim() ? `Notes: ${lead.notes.trim()}` : "",
     "",
     "Questionnaire",
@@ -250,7 +262,7 @@ export function buildEstimateBody(input: {
     .filter((entry) => entry.section !== "discount" || !discountAsOtherCharge)
     .map(serviceFromLine)
 
-  const { fname, lname } = splitName(input.lead.name)
+  const { fname, lname } = contactNames(input.lead)
   const body: SfEstimateBody = {
     customer_name: input.customerName,
     description: `${input.quote.headline} — virtual generator quote`,
@@ -272,7 +284,7 @@ export function buildEstimateBody(input: {
     contact_last_name: lname,
     street_1: input.lead.street.trim(),
     city: input.lead.city.trim(),
-    state_prov: "NC",
+    state_prov: serviceState(input.lead.state),
     postal_code: input.lead.zip.trim(),
     services,
   }
@@ -308,7 +320,7 @@ export function buildApiPreview(input: {
 }): { steps: PreviewStep[]; sms: string } {
   const customer = buildCustomerBody(input.lead)
   const estimate = buildEstimateBody({
-    customerName: input.lead.name.trim() || "<customer name>",
+    customerName: fullName(input.lead) || "<customer name>",
     quote: input.quote,
     answers: input.answers,
     lead: input.lead,
@@ -317,7 +329,7 @@ export function buildApiPreview(input: {
     discountAsOtherCharge: input.discountAsOtherCharge,
   })
   return {
-    sms: buildSmsSummary(input.quote, input.lead.name),
+    sms: buildSmsSummary(input.quote, input.lead),
     steps: [
       {
         step: "oauth",
