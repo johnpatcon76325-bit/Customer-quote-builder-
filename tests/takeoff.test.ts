@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest"
+import { buildQuote } from "../src/lib/quote.ts"
+import {
+  atsPlan,
+  buildTakeoff,
+  feederGauge,
+  panelDistanceFeet,
+  remainingPullList,
+  TAKEOFF_RULE_TAG,
+} from "../src/lib/takeoff.ts"
+import { answered } from "./helpers.ts"
+
+describe("tech takeoff quantities", () => {
+  it("uses generator size, ATS amperage, panel distance, and site answers", () => {
+    const answers = answered({ brand: "kohler", electricalRun: "16_30", serviceAmps: "200" })
+    const quote = buildQuote(answers)
+    const sheet = buildTakeoff(answers, quote)
+    expect(sheet.generatorKw).toBe(quote.active?.unitKw)
+    expect(sheet.atsAmps).toBe(200)
+    expect(sheet.atsCount).toBe(1)
+    expect(sheet.panelDistanceFt).toBe(30)
+    expect(sheet.lines.every((entry) => entry.rule.includes(TAKEOFF_RULE_TAG))).toBe(true)
+  })
+
+  it("lists liquid-tight, PVC, ATS, and wire by gauge for a 200A standby", () => {
+    const answers = answered({ brand: "kohler", electricalRun: "le_15", serviceAmps: "200" })
+    const sheet = buildTakeoff(answers, buildQuote(answers))
+    const byId = Object.fromEntries(sheet.lines.map((entry) => [entry.id, entry]))
+    expect(byId.ats?.quantity).toBe(1)
+    expect(byId.flex?.quantity).toBe(10)
+    expect(byId["flex-connectors"]?.quantity).toBe(4)
+    expect(byId.pvc?.quantity).toBe(15)
+    expect(byId["pvc-lb"]?.quantity).toBe(2)
+    expect(byId["pvc-adapters"]?.quantity).toBe(4)
+    expect(byId["pvc-couplings"]?.quantity).toBe(2)
+    expect(byId["wire-hot"]?.name).toContain("3/0 AWG Cu")
+    expect(byId["wire-hot"]?.quantity).toBe(75)
+    expect(byId["wire-ground"]?.name).toContain("4 AWG Cu")
+    expect(byId["wire-ground"]?.quantity).toBe(25)
+  })
+
+  it("doubles the ATS, conduit, and wire on a 400A service", () => {
+    const answers = answered({ brand: "kohler", serviceAmps: "400", electricalRun: "31_50" })
+    const quote = buildQuote(answers)
+    const ats = atsPlan(answers, quote)
+    expect(ats).toEqual({ amps: 200, count: 2, label: "Two 200A automatic transfer switches" })
+    const sheet = buildTakeoff(answers, quote)
+    const byId = Object.fromEntries(sheet.lines.map((entry) => [entry.id, entry]))
+    expect(byId.ats?.quantity).toBe(2)
+    expect(byId.flex?.quantity).toBe(20)
+    expect(byId["flex-connectors"]?.quantity).toBe(8)
+    expect(byId.pvc?.quantity).toBe(100)
+    expect(byId["wire-hot"]?.quantity).toBe(360)
+  })
+
+  it("sizes a 100A service without an upgrade to 100A gear", () => {
+    const answers = answered({ brand: "kohler", serviceAmps: "100", sqft: "under_2000", acCount: 1 })
+    const quote = buildQuote(answers)
+    expect(quote.active?.unitKw).toBeLessThanOrEqual(14)
+    expect(atsPlan(answers, quote).amps).toBe(100)
+    expect(feederGauge(100, false, 50)).toEqual({ hot: "3 AWG Cu", ground: "8 AWG Cu" })
+    const sheet = buildTakeoff(answers, quote)
+    expect(sheet.lines.find((entry) => entry.id === "wire-hot")?.name).toContain("3 AWG Cu")
+    expect(sheet.lines.find((entry) => entry.id === "flex")?.name).toContain("1-1/2")
+  })
+
+  it("builds a portable pull list and updates the remaining list live", () => {
+    const answers = answered({ brand: "portable", portableAmps: 50, electricalRun: "16_30" })
+    const sheet = buildTakeoff(answers, buildQuote(answers))
+    expect(sheet.atsCount).toBe(0)
+    expect(sheet.lines.some((entry) => entry.id === "portable-kit")).toBe(true)
+    expect(sheet.lines.some((entry) => entry.id === "ats")).toBe(false)
+    expect(panelDistanceFeet("16_30")).toBe(30)
+    const remaining = remainingPullList(sheet.lines, new Set(["portable-kit", "ppe"]))
+    expect(remaining.some((entry) => entry.id === "portable-kit")).toBe(false)
+    expect(remaining.length).toBe(sheet.lines.length - 2)
+  })
+})

@@ -1,23 +1,18 @@
 import { useEffect, useMemo, useState } from "react"
+import { Backdrop } from "./components/Backdrop.tsx"
+import { Logo } from "./components/Logo.tsx"
 import { QuoteView } from "./components/QuoteView.tsx"
+import { Splash } from "./components/Splash.tsx"
 import { StepCustomer, StepHome, StepLoads, StepPackage, StepPhotos, StepSite, type SlotPhoto } from "./components/steps.tsx"
-import { COMPANY, LICENSE } from "./lib/catalog.ts"
+import { TakeoffSheet } from "./components/TakeoffSheet.tsx"
+import { ThankYou } from "./components/ThankYou.tsx"
 import { cleanState, firstCustomerError, firstCustomerErrorKey, formatPhone, formatZip, validateCustomer, type LeadErrors } from "./lib/lead.ts"
-import { formatMoney } from "./lib/money.ts"
+import { formatPriceRange } from "./lib/range.ts"
 import { buildQuote } from "./lib/quote.ts"
 import { clearSession, loadSession, saveSession } from "./lib/storage.ts"
 import { QUOTE_STEP, WIZARD_LABELS, emptyAnswers, emptyLead, type Answers, type Lead } from "./lib/types.ts"
 
-function stickyDetail(quote: ReturnType<typeof buildQuote>, answers: Answers, step: number): string {
-  if (!answers.sqft) return step === 0 ? "Your details start the estimate" : "Answer the home size to start"
-  if (quote.portable) return answers.portableAmps === 30 ? "30A portable interlock" : "50A portable interlock"
-  if (quote.active) {
-    const brand = quote.active.brand === "kohler" ? "Kohler" : "Generac"
-    const cooling = quote.active.cooling === "liquid" ? " liquid-cooled" : ""
-    return `${quote.active.unitKw} kW ${brand}${cooling}`
-  }
-  return "Estimate updating"
-}
+type Screen = "splash" | "wizard" | "quote" | "thanks" | "takeoff"
 
 function missing(step: number, answers: Answers): string {
   if (step === 1) {
@@ -40,7 +35,8 @@ function missing(step: number, answers: Answers): string {
 
 export default function App() {
   const stored = useMemo(() => loadSession(), [])
-  const [step, setStep] = useState(stored?.step ?? 0)
+  const [screen, setScreen] = useState<Screen>(stored && (stored.step > 0 || stored.maxStep > 0) ? (stored.step >= QUOTE_STEP ? "quote" : "wizard") : "splash")
+  const [step, setStep] = useState(stored?.step && stored.step < QUOTE_STEP ? stored.step : 0)
   const [maxStep, setMaxStep] = useState(stored?.maxStep ?? 0)
   const [answers, setAnswers] = useState<Answers>(stored?.answers ?? emptyAnswers())
   const [lead, setLead] = useState<Lead>(stored?.lead ?? emptyLead())
@@ -48,13 +44,18 @@ export default function App() {
   const [hint, setHint] = useState("")
   const [customerErrors, setCustomerErrors] = useState<LeadErrors>({})
   const [returnToQuote, setReturnToQuote] = useState(false)
+  const [demoThanks, setDemoThanks] = useState(false)
   const quote = useMemo(() => buildQuote(answers), [answers])
   const endpoint = import.meta.env.VITE_QUOTE_API_URL?.trim() ?? ""
-  const onQuote = step >= QUOTE_STEP
 
   useEffect(() => {
-    saveSession({ step, maxStep, answers, lead })
-  }, [step, maxStep, answers, lead])
+    const persistedStep = screen === "quote" || screen === "thanks" || screen === "takeoff" ? QUOTE_STEP : step
+    saveSession({ step: persistedStep, maxStep: Math.max(maxStep, persistedStep), answers, lead })
+  }, [screen, step, maxStep, answers, lead])
+
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [screen, step])
 
   function patch(partial: Partial<Answers>) {
     setHint("")
@@ -80,6 +81,7 @@ export default function App() {
   function go(next: number) {
     setHint("")
     setStep(next)
+    setScreen("wizard")
     window.scrollTo({ top: 0, behavior: "smooth" })
   }
 
@@ -98,7 +100,6 @@ export default function App() {
   }
 
   function forward() {
-    if (onQuote) return
     if (step === 0) {
       const errors = validateCustomer(lead)
       if (firstCustomerError(errors)) {
@@ -108,7 +109,7 @@ export default function App() {
       setCustomerErrors({})
       if (returnToQuote) {
         setReturnToQuote(false)
-        go(QUOTE_STEP)
+        setScreen("quote")
         return
       }
     }
@@ -122,7 +123,8 @@ export default function App() {
       }
       setAnswers((current) => (current.brand ? current : { ...current, brand: "kohler" }))
       setMaxStep(QUOTE_STEP)
-      go(QUOTE_STEP)
+      setScreen("quote")
+      window.scrollTo({ top: 0, behavior: "smooth" })
       return
     }
     const problem = missing(step, answers)
@@ -155,121 +157,135 @@ export default function App() {
     setHint("")
     setCustomerErrors({})
     setReturnToQuote(false)
-    go(0)
+    setDemoThanks(false)
+    setStep(0)
+    setScreen("splash")
   }
 
-  const totalLabel = answers.sqft ? formatMoney(quote.totalCents) : "—"
-  const totalDetail = stickyDetail(quote, answers, step)
   const primaryLabel = returnToQuote && step === 0 ? "Save" : step === WIZARD_LABELS.length - 1 ? "See quote" : "Continue"
+  const showWizardChrome = screen === "wizard"
+  const showHeader = screen !== "splash"
 
   return (
-    <div className="min-h-screen">
-      <header className="no-print sticky top-0 z-20 bg-navy text-white">
-        <div className={`mx-auto flex items-center justify-between gap-3 px-4 py-3 ${onQuote ? "max-w-3xl" : "max-w-xl"}`}>
-          <div>
-            <p className="font-serif text-xl leading-none">{COMPANY}</p>
-            <p className="mt-1 text-xs text-white/70">Virtual Generator Quote</p>
-          </div>
-          <p className="text-right text-[11px] leading-tight text-white/70">
-            NC Lic.
-            <br />
-            #34860
-          </p>
+    <div className="relative min-h-dvh text-white">
+      <Backdrop />
+      {screen === "splash" ? <Splash onStart={() => setScreen("wizard")} /> : null}
+
+      {showHeader ? (
+        <div className="relative z-10 mx-auto w-full max-w-lg px-3 pt-3 lg:max-w-2xl">
+          <header className="glass-header no-print rounded-[28px] px-4 pb-3 pt-2">
+            <div className="flex h-[51px] items-center justify-between gap-3">
+              <Logo className="h-[51px] w-[125px] object-contain object-left" />
+              <p className="text-right text-xs leading-snug text-[#ddd]">
+                Virtual
+                <br />
+                Generator Quote
+              </p>
+            </div>
+            {showWizardChrome ? (
+              <div className="pt-1">
+                <div className="mb-2 flex justify-between text-xs text-[#ddd]">
+                  <span>
+                    Step {step + 1} of {WIZARD_LABELS.length}
+                  </span>
+                  <span>{WIZARD_LABELS[step]}</span>
+                </div>
+                <div className="grid grid-cols-6 gap-1.5">
+                  {WIZARD_LABELS.map((label, index) => (
+                    <button
+                      key={label}
+                      type="button"
+                      disabled={index > maxStep}
+                      aria-label={label}
+                      onClick={() => index <= maxStep && go(index)}
+                      className={`h-1 rounded-full ${index <= step ? "bg-[#df2027]" : "bg-[#444]"}`}
+                    />
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </header>
         </div>
-        {!onQuote ? (
-          <div className="mx-auto flex max-w-xl items-stretch justify-between px-2 pb-2">
-            {WIZARD_LABELS.map((label, index) => {
-              const open = index <= maxStep
-              return (
-                <button
-                  key={label}
-                  type="button"
-                  disabled={!open}
-                  onClick={() => open && go(index)}
-                  className={`min-h-11 rounded-lg px-1 text-[11px] font-semibold tracking-tight ${
-                    index === step ? "bg-white text-navy" : open ? "text-white" : "text-white/35"
-                  }`}
-                >
-                  {label}
-                </button>
-              )
-            })}
-          </div>
-        ) : null}
-      </header>
+      ) : null}
 
-      <main className={`mx-auto px-4 pt-5 ${onQuote ? "max-w-3xl pb-44" : "max-w-xl pb-36"}`}>
-        {step === 0 ? <StepCustomer lead={lead} errors={customerErrors} onChange={patchLead} onContinue={forward} /> : null}
-        {step === 1 ? <StepHome answers={answers} onChange={patch} /> : null}
-        {step === 2 ? <StepLoads answers={answers} onChange={patch} quote={quote} /> : null}
-        {step === 3 ? <StepSite answers={answers} onChange={patch} /> : null}
-        {step === 4 ? (
-          <StepPhotos
-            photos={photos}
-            onPhoto={(id, photo) => setPhotos((current) => ({ ...current, [id]: photo }))}
-            onClear={(id) =>
-              setPhotos((current) => {
-                const next = { ...current }
-                delete next[id]
-                return next
-              })
-            }
-          />
-        ) : null}
-        {step === 5 ? <StepPackage answers={answers} onChange={patch} quote={quote} /> : null}
-        {onQuote ? (
-          <QuoteView
-            quote={quote}
-            answers={answers}
-            lead={lead}
-            onLead={(partial) => patchLead(partial)}
-            photos={photos}
-            endpoint={endpoint}
-            onRestart={restart}
-            onEditCustomer={editCustomer}
-          />
-        ) : (
-          <p className="mt-8 text-center text-xs text-muted">{LICENSE}</p>
-        )}
-      </main>
+      {screen !== "splash" ? (
+        <main className={`relative z-10 mx-auto w-full max-w-lg px-5 pb-36 pt-6 lg:max-w-2xl ${screen === "wizard" ? "step-enter" : "step-enter"}`} key={`${screen}-${step}`}>
+          {screen === "wizard" && step === 0 ? <StepCustomer lead={lead} errors={customerErrors} onChange={patchLead} onContinue={forward} /> : null}
+          {screen === "wizard" && step === 1 ? <StepHome answers={answers} onChange={patch} /> : null}
+          {screen === "wizard" && step === 2 ? <StepLoads answers={answers} onChange={patch} quote={quote} /> : null}
+          {screen === "wizard" && step === 3 ? <StepSite answers={answers} onChange={patch} /> : null}
+          {screen === "wizard" && step === 4 ? (
+            <StepPhotos
+              photos={photos}
+              onPhoto={(id, photo) => setPhotos((current) => ({ ...current, [id]: photo }))}
+              onClear={(id) =>
+                setPhotos((current) => {
+                  const next = { ...current }
+                  delete next[id]
+                  return next
+                })
+              }
+            />
+          ) : null}
+          {screen === "wizard" && step === 5 ? <StepPackage answers={answers} onChange={patch} quote={quote} /> : null}
+          {screen === "quote" ? (
+            <QuoteView
+              quote={quote}
+              answers={answers}
+              lead={lead}
+              onLead={patchLead}
+              photos={photos}
+              endpoint={endpoint}
+              onRestart={restart}
+              onEditCustomer={editCustomer}
+              onChangePackage={() => go(5)}
+              onTakeoff={() => setScreen("takeoff")}
+              onSent={() => {
+                setDemoThanks(!endpoint)
+                setScreen("thanks")
+              }}
+            />
+          ) : null}
+          {screen === "thanks" ? (
+            <ThankYou lead={lead} quote={quote} demo={demoThanks || !endpoint} onTakeoff={() => setScreen("takeoff")} onRestart={restart} />
+          ) : null}
+          {screen === "takeoff" ? <TakeoffSheet answers={answers} quote={quote} lead={lead} onBack={() => setScreen(demoThanks || screen === "takeoff" ? "quote" : "quote")} /> : null}
+        </main>
+      ) : null}
 
-      <div className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-line bg-card/95 backdrop-blur">
-        <div className={`mx-auto flex items-center gap-3 px-4 pt-3 ${onQuote ? "max-w-3xl pb-2 lg:pb-[max(0.75rem,env(safe-area-inset-bottom))]" : "max-w-xl pb-[max(0.75rem,env(safe-area-inset-bottom))]"}`}>
-          <div className="min-w-0 flex-1">
-            <p className="font-serif text-2xl leading-none tabular-nums">{totalLabel}</p>
-            <p className="truncate text-xs text-muted">{onQuote ? "Estimated total" : totalDetail}</p>
-            {hint ? <p className="text-xs font-medium text-copper-dark">{hint}</p> : null}
-          </div>
-          {step > 0 || returnToQuote ? (
+      {screen === "wizard" ? (
+        <footer className="no-print fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black via-black/85 to-transparent px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-8">
+          <div className="mx-auto flex w-full max-w-lg items-center gap-2.5 lg:max-w-2xl">
+            {step > 0 || returnToQuote ? (
+              <button
+                type="button"
+                aria-label="Back"
+                className="glass grid size-14 shrink-0 place-items-center rounded-full text-xl"
+                onClick={() => {
+                  if (returnToQuote && step === 0) {
+                    setReturnToQuote(false)
+                    setScreen("quote")
+                    return
+                  }
+                  go(step - 1)
+                }}
+              >
+                ←
+              </button>
+            ) : null}
             <button
               type="button"
-              className="min-h-12 shrink-0 rounded-xl px-3 text-sm font-semibold"
-              onClick={() => {
-                if (returnToQuote && step === 0) {
-                  setReturnToQuote(false)
-                  go(QUOTE_STEP)
-                  return
-                }
-                go(step - 1)
-              }}
+              className="btn-primary flex min-h-14 flex-1 items-center justify-center gap-2 rounded-full text-base font-bold shadow-[0_8px_28px_rgba(0,0,0,0.4)]"
+              onClick={forward}
             >
-              Back
-            </button>
-          ) : null}
-          {onQuote ? null : (
-            <button type="button" className="min-h-12 shrink-0 rounded-xl bg-copper px-4 text-sm font-semibold text-white" onClick={forward}>
               {primaryLabel}
-            </button>
-          )}
-        </div>
-        {onQuote ? (
-          <div className="mx-auto max-w-3xl px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
-            <button type="submit" form="lead-form" className="min-h-12 w-full rounded-xl bg-copper text-sm font-semibold text-white">
-              {endpoint ? "Send quote" : "Preview payload"}
+              <span aria-hidden="true">→</span>
             </button>
           </div>
-        ) : null}
-      </div>
+          {hint ? <p className="mx-auto mt-2 max-w-lg text-center text-sm font-medium text-[#ff8a8e]">{hint}</p> : null}
+          {answers.sqft ? <p className="sr-only">Current range {formatPriceRange(quote.totalCents)}</p> : null}
+        </footer>
+      ) : null}
     </div>
   )
 }

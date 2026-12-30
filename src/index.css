@@ -1,31 +1,27 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Outfit", ui-sans-serif, system-ui, sans-serif;
-  --font-serif: "Fraunces", ui-serif, Georgia, serif;
-  --color-ink: #172033;
-  --color-muted: #5c6b7e;
-  --color-paper: #f3efe6;
-  --color-card: #fffdf8;
-  --color-copper: #c4622d;
-  --color-copper-dark: #8c3e16;
-  --color-line: #e3d9c6;
-  --color-navy: #102033;
-  --color-good: #1d6b46;
-  --color-good-bg: #e7f5ee;
-  --color-warn: #8a5a10;
-  --color-warn-bg: #fff6e4;
+  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --color-ink: #ffffff;
+  --color-muted: #d4d4d4;
+  --color-paper: #000000;
+  --color-card: rgba(28, 28, 28, 0.62);
+  --color-red: #df2027;
+  --color-line: rgba(255, 255, 255, 0.22);
+  --color-good: #ffffff;
+  --color-warn: #ffd0d2;
 }
 
-html {
-  background: var(--color-paper);
+html,
+body,
+#root {
+  min-height: 100%;
+  background: #000;
+  color: #fff;
 }
 
 body {
   margin: 0;
-  min-height: 100vh;
-  background: var(--color-paper);
-  color: var(--color-ink);
   font-family: var(--font-sans);
 }
 
@@ -36,17 +32,107 @@ textarea {
   font: inherit;
 }
 
+input,
+select,
+textarea {
+  color: #fff;
+}
+
+button {
+  cursor: pointer;
+  color: #fff;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.btn-primary {
+  color: #000;
+  background: #fff;
+}
+
+.glass {
+  background: linear-gradient(145deg, rgba(40, 40, 40, 0.62), rgba(20, 20, 20, 0.62));
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  backdrop-filter: blur(30px);
+  -webkit-backdrop-filter: blur(30px);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.24),
+    0 12px 32px rgba(0, 0, 0, 0.38);
+}
+
+.glass-header {
+  background: rgba(25, 25, 25, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.13);
+}
+
+.selected-glow {
+  background: linear-gradient(140deg, rgba(155, 16, 23, 0.78), rgba(80, 8, 12, 0.76));
+  border-color: #ff454b;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.25),
+    0 0 0 1px rgba(237, 28, 36, 0.25),
+    0 0 32px rgba(237, 28, 36, 0.38);
+}
+
+.step-enter {
+  animation: step-enter 0.38s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+@keyframes step-enter {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .step-enter {
+    animation: none;
+  }
+}
+
+.backdrop-scene {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background: #080808;
+}
+
+.backdrop-scene svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: brightness(0.72);
+}
+
 @media print {
-  body {
-    background: white;
+  body,
+  html,
+  #root {
+    background: white !important;
+    color: #111 !important;
   }
 
-  .no-print {
+  .no-print,
+  .backdrop-scene {
     display: none !important;
   }
 
-  .print-sheet {
+  .print-sheet,
+  .print-sheet * {
+    color: #111 !important;
+    background: white !important;
     box-shadow: none !important;
-    border: none !important;
+    border-color: #ccc !important;
+    backdrop-filter: none !important;
   }
 }
