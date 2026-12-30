@@ -61,6 +61,8 @@ export default function App() {
   const [demoThanks, setDemoThanks] = useState(false)
   const [webhookFailed, setWebhookFailed] = useState(false)
   const [takeoffFrom, setTakeoffFrom] = useState<"quote" | "thanks">("quote")
+  const [submitting, setSubmitting] = useState(false)
+  const [submitted, setSubmitted] = useState(false)
   const draftEpoch = useRef(0)
   const quote = useMemo(() => buildQuote(answers), [answers])
   const endpoint = import.meta.env.VITE_QUOTE_API_URL?.trim() ?? ""
@@ -159,7 +161,9 @@ export default function App() {
   }
 
   function editCustomer() {
+    if (submitting) return
     invalidateDraft()
+    setSubmitted(false)
     setReturnToQuote(true)
     const errors = validateCustomer(lead)
     go(0)
@@ -184,6 +188,8 @@ export default function App() {
     setDemoThanks(false)
     setWebhookFailed(false)
     setTakeoffFrom("quote")
+    setSubmitting(false)
+    setSubmitted(false)
     setStep(0)
     setScreen("splash")
   }
@@ -271,12 +277,18 @@ export default function App() {
                 go(5)
               }}
               onTakeoff={() => {
+                if (submitting) return
                 setTakeoffFrom("quote")
                 setScreen("takeoff")
               }}
               submitEpoch={draftEpoch.current}
+              submitting={submitting}
+              submitted={submitted}
+              onSubmitting={setSubmitting}
               onSent={(result, epoch) => {
+                setSubmitting(false)
                 if (epoch !== draftEpoch.current) return
+                setSubmitted(true)
                 setDemoThanks(!endpoint)
                 setWebhookFailed(result?.webhook === "failed")
                 setScreen("thanks")

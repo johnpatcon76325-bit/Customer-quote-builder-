@@ -35,6 +35,9 @@ export function QuoteView({
   onTakeoff,
   onChangePackage,
   submitEpoch,
+  submitting,
+  submitted,
+  onSubmitting,
 }: {
   quote: Quote
   answers: Answers
@@ -48,9 +51,12 @@ export function QuoteView({
   onTakeoff: () => void
   onChangePackage: () => void
   submitEpoch: number
+  submitting: boolean
+  submitted: boolean
+  onSubmitting: (value: boolean) => void
 }) {
   const [honeypot, setHoneypot] = useState("")
-  const [sending, setSending] = useState(false)
+  const sending = submitting
   const [submitError, setSubmitError] = useState("")
   const [showPayload, setShowPayload] = useState(false)
   const [copied, setCopied] = useState("")
@@ -82,12 +88,13 @@ export function QuoteView({
       onEditCustomer()
       return
     }
+    if (submitted || submitting) return
     if (demo) {
       onSent(null, submitEpoch)
       return
     }
     const epoch = submitEpoch
-    setSending(true)
+    onSubmitting(true)
     try {
       const response = await fetch(endpoint, {
         method: "POST",
@@ -106,9 +113,8 @@ export function QuoteView({
       if (!response.ok || !data.ok) throw new Error(data.error || "Turn 2 could not save this quote.")
       onSent({ estimate: data.estimate, webhook: data.webhook }, epoch)
     } catch (error) {
+      onSubmitting(false)
       setSubmitError(error instanceof Error ? error.message : "Turn 2 could not save this quote.")
-    } finally {
-      setSending(false)
     }
   }
 
@@ -122,7 +128,7 @@ export function QuoteView({
               {fullName(lead)} · {lead.city}, {lead.state}
             </p>
           </div>
-          <button type="button" className="no-print min-h-11 text-sm underline underline-offset-4" onClick={onEditCustomer}>
+          <button type="button" className="no-print min-h-11 text-sm underline underline-offset-4 disabled:opacity-60" disabled={sending || submitted} onClick={onEditCustomer}>
             Edit
           </button>
         </div>
@@ -147,7 +153,7 @@ export function QuoteView({
           </div>
           <div className="mt-2 flex items-center justify-between gap-2 border-t border-white/15 py-3 text-[13px] text-[#ddd]">
             <span>10% generator discount applied</span>
-            <button type="button" className="no-print underline underline-offset-4" onClick={onChangePackage}>
+            <button type="button" className="no-print underline underline-offset-4 disabled:opacity-60" disabled={sending || submitted} onClick={onChangePackage}>
               Change
             </button>
           </div>
@@ -238,10 +244,10 @@ export function QuoteView({
         ) : null}
         <button
           type="submit"
-          disabled={sending}
+          disabled={sending || submitted}
           className="btn-primary flex min-h-14 w-full items-center justify-center gap-2 rounded-full text-base font-bold disabled:opacity-60"
         >
-          {sending ? "Sending…" : "Send quote to Turn 2"}
+          {submitted ? "Quote sent" : sending ? "Sending…" : "Send quote to Turn 2"}
           <span aria-hidden="true">→</span>
         </button>
         <div className="flex flex-wrap gap-2">
@@ -251,7 +257,7 @@ export function QuoteView({
           <button type="button" className="glass min-h-11 rounded-full px-4 text-sm font-semibold" onClick={() => window.print()}>
             Print / Save quote
           </button>
-          <button type="button" className="glass min-h-11 rounded-full px-4 text-sm font-semibold" onClick={onTakeoff}>
+          <button type="button" className="glass min-h-11 rounded-full px-4 text-sm font-semibold disabled:opacity-60" disabled={sending} onClick={onTakeoff}>
             Tech takeoff
           </button>
           {demo ? (
