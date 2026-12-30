@@ -2,6 +2,7 @@ import { canonicalizeLead, customerReady } from "./lead.ts"
 import { emptyAnswers, QUOTE_STEP, type Answers, type Lead } from "./types.ts"
 
 const KEY = "turn2-quote-v1"
+export const OPERATOR_SESSION_KEY = "turn2-quote-operator-v1"
 
 export interface SessionState {
   step: number
@@ -44,9 +45,9 @@ function clampStep(value: number): number {
   return Math.min(QUOTE_STEP, Math.max(0, Math.trunc(value)))
 }
 
-export function loadSession(): SessionState | null {
+export function loadSession(key = KEY): SessionState | null {
   try {
-    const raw = sessionStorage.getItem(KEY)
+    const raw = sessionStorage.getItem(key)
     if (!raw) return null
     return normalizeStoredSession(JSON.parse(raw) as Partial<SessionState>)
   } catch {
@@ -54,17 +55,17 @@ export function loadSession(): SessionState | null {
   }
 }
 
-export function saveSession(state: SessionState): void {
+export function saveSession(state: SessionState, key = KEY): void {
   try {
-    sessionStorage.setItem(KEY, JSON.stringify(state))
+    sessionStorage.setItem(key, JSON.stringify(state))
   } catch {
     // Private mode can refuse storage. The quote still works in memory.
   }
 }
 
-export function clearSession(): void {
+export function clearSession(key = KEY): void {
   try {
-    sessionStorage.removeItem(KEY)
+    sessionStorage.removeItem(key)
   } catch {
     // Ignore.
   }

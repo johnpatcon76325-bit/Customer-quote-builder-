@@ -1,7 +1,8 @@
 import { useState } from "react"
 import { ADDONS, GENERATORS } from "../lib/catalog.ts"
 import { compressImage } from "../lib/compress-image.ts"
-import { formatMoney, toCents } from "../lib/money.ts"
+import { formatPriceRange, formatWholeDollars, roundToWholeDollars } from "../lib/range.ts"
+import { toCents } from "../lib/money.ts"
 import {
   AC_CHOICES,
   CITY_CHOICES,
@@ -23,7 +24,7 @@ function set<K extends keyof Answers>(onChange: (patch: Partial<Answers>) => voi
   onChange({ [key]: value })
 }
 
-const fieldClass = `${controlClass} aria-invalid:border-copper`
+const fieldClass = `${controlClass} aria-invalid:text-[#ff8a8e]`
 
 export function StepCustomer({
   lead,
@@ -103,8 +104,10 @@ export function StepCustomer({
             onChange={(event) => onChange({ email: event.target.value })}
           />
         </Field>
-        <div className="space-y-3 rounded-2xl border border-line bg-card p-3">
-          <p className="text-sm font-semibold">Service address</p>
+        <div className="space-y-3">
+          <p className="flex items-center gap-2 text-sm font-medium">
+            <span aria-hidden="true">⌖</span> Service address
+          </p>
           <Field label="Street" error={errors.street}>
             <input
               id="customer-street"
@@ -117,20 +120,20 @@ export function StepCustomer({
               onChange={(event) => onChange({ street: event.target.value })}
             />
           </Field>
-          <Field label="City" error={errors.city}>
-            <input
-              id="customer-city"
-              className={fieldClass}
-              autoComplete="address-level2"
-              autoCapitalize="words"
-              placeholder="Cary"
-              aria-invalid={Boolean(errors.city)}
-              value={lead.city}
-              onChange={(event) => onChange({ city: event.target.value })}
-            />
-          </Field>
-          <div className="grid grid-cols-5 gap-2">
-            <div className="col-span-2">
+          <div className="grid grid-cols-[1.5fr_0.7fr_1fr] gap-2">
+            <Field label="City" error={errors.city}>
+              <input
+                id="customer-city"
+                className={fieldClass}
+                autoComplete="address-level2"
+                autoCapitalize="words"
+                placeholder="Cary"
+                aria-invalid={Boolean(errors.city)}
+                value={lead.city}
+                onChange={(event) => onChange({ city: event.target.value })}
+              />
+            </Field>
+            <div>
               <Field label="State" error={errors.state}>
                 <input
                   id="customer-state"
@@ -146,7 +149,7 @@ export function StepCustomer({
                 />
               </Field>
             </div>
-            <div className="col-span-3">
+            <div>
               <Field label="ZIP" error={errors.zip}>
                 <input
                   id="customer-zip"
@@ -177,7 +180,7 @@ function Toggle({ selected, title, onClick }: { selected: boolean; title: string
       aria-pressed={selected}
       onClick={onClick}
       className={`min-h-12 rounded-xl border px-3 text-sm font-semibold ${
-        selected ? "border-copper bg-white text-ink" : "border-line bg-paper text-muted"
+        selected ? "selected-glow text-white" : "glass text-[#ddd]"
       }`}
     >
       {title}
@@ -310,7 +313,7 @@ export function StepLoads({ answers, onChange, quote }: { answers: Answers; onCh
         </fieldset>
         <div className="space-y-3">
           {APPLIANCES.map((item) => (
-            <div key={item.key} className="rounded-2xl border border-line bg-card p-3">
+            <div key={item.key} className="glass rounded-[22px] p-3">
               <p className="text-sm font-semibold">{item.label}</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <Toggle selected={!answers[item.key]} title="Gas / none" onClick={() => onChange({ [item.key]: false })} />
@@ -318,14 +321,14 @@ export function StepLoads({ answers, onChange, quote }: { answers: Answers; onCh
               </div>
             </div>
           ))}
-          <div className="rounded-2xl border border-line bg-card p-3">
+          <div className="glass rounded-[22px] p-3">
             <p className="text-sm font-semibold">EV charger</p>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <Toggle selected={!answers.evCharger} title="No" onClick={() => onChange({ evCharger: false })} />
               <Toggle selected={answers.evCharger} title="Yes" onClick={() => onChange({ evCharger: true })} />
             </div>
           </div>
-          <div className="rounded-2xl border border-line bg-card p-3">
+          <div className="glass rounded-[22px] p-3">
             <p className="text-sm font-semibold">Hot tub or pool</p>
             <div className="mt-2 grid grid-cols-2 gap-2">
               <Toggle selected={!answers.hotTub} title="No" onClick={() => onChange({ hotTub: false })} />
@@ -459,14 +462,14 @@ function PhotoSlot({
   const [error, setError] = useState("")
   const [busy, setBusy] = useState(false)
   return (
-    <div className="overflow-hidden rounded-2xl border border-line bg-card">
+    <div className="glass overflow-hidden rounded-[22px]">
       {photo ? (
         <img src={photo.dataUrl} alt={label} className="aspect-[4/3] w-full object-cover" />
       ) : (
         <label className="flex min-h-28 cursor-pointer flex-col justify-center px-4 py-4">
           <span className="text-[17px] font-semibold">{label}</span>
-          <span className="mt-1 text-sm text-muted">{hint}</span>
-          <span className="mt-3 inline-flex min-h-11 items-center justify-center rounded-xl bg-navy px-4 text-sm font-semibold text-white">
+          <span className="mt-1 text-sm text-[#ddd]">{hint}</span>
+          <span className="btn-primary mt-3 inline-flex min-h-11 items-center justify-center rounded-full px-4 text-sm font-bold">
             {busy ? "Compressing…" : "Take photo"}
           </span>
           <input
@@ -492,14 +495,14 @@ function PhotoSlot({
         <div className="flex items-center justify-between gap-3 px-4 py-3">
           <p className="text-sm">
             <span className="font-semibold">{label}</span>
-            <span className="mt-0.5 block text-muted">{Math.max(1, Math.round(photo.byteLength / 1024))} KB</span>
+            <span className="mt-0.5 block text-[#ddd]">{Math.max(1, Math.round(photo.byteLength / 1024))} KB</span>
           </p>
-          <button type="button" className="min-h-11 rounded-xl px-3 text-sm font-semibold text-copper-dark" onClick={onClear}>
+          <button type="button" className="min-h-11 rounded-xl px-3 text-sm font-semibold text-white underline" onClick={onClear}>
             Retake
           </button>
         </div>
       ) : null}
-      {error ? <p className="px-4 pb-3 text-sm text-copper-dark">{error}</p> : null}
+      {error ? <p className="px-4 pb-3 text-sm text-[#ff8a8e]">{error}</p> : null}
     </div>
   )
 }
@@ -531,21 +534,21 @@ export function StepPackage({ answers, onChange, quote }: { answers: Answers; on
             selected={brand === "kohler" && answers.brand !== "portable"}
             title="Kohler air-cooled"
             detail={quote.kohler ? `${quote.kohler.unitKw} kW recommended` : ""}
-            badge={formatMoney(kohlerPrice)}
+            badge={formatPriceRange(kohlerPrice)}
             onClick={() => chooseBrand("kohler")}
           />
           <OptionButton
             selected={brand === "generac"}
             title="Generac air-cooled"
             detail={quote.generac ? `${quote.generac.unitKw} kW recommended` : ""}
-            badge={formatMoney(generacPrice)}
+            badge={formatPriceRange(generacPrice)}
             onClick={() => chooseBrand("generac")}
           />
           <OptionButton
             selected={answers.brand === "portable"}
             title="Budget portable interlock"
             detail="Selected circuits only. 7.5% NC tax applies."
-            badge={formatMoney(portablePrice)}
+            badge={formatPriceRange(portablePrice)}
             onClick={() => chooseBrand("portable")}
           />
         </div>
@@ -592,7 +595,7 @@ export function StepPackage({ answers, onChange, quote }: { answers: Answers; on
                     selected={active?.unitKw === unit.kw && active.cooling === cooling}
                     title={`${unit.kw} kW`}
                     detail={unit.kw === recommended?.unitKw && cooling === recommended.cooling ? "Recommended" : undefined}
-                    badge={formatMoney(toCents(unit.price))}
+                    badge={formatWholeDollars(roundToWholeDollars(toCents(unit.price)))}
                     onClick={() => onChange({ brand, coolingOverride: cooling, kwOverride: unit.kw })}
                   />
                 ))}

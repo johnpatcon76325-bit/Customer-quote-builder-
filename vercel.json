@@ -1,0 +1,7 @@
+{
+  "rewrites": [
+    { "source": "/pro", "destination": "/index.html" },
+    { "source": "/pro/", "destination": "/index.html" },
+    { "source": "/((?!api/).*)", "destination": "/index.html" }
+  ]
+}

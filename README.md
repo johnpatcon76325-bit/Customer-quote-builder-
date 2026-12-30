@@ -12,7 +12,17 @@ npm test
 npm run dev
 ```
 
-Leave `VITE_QUOTE_API_URL` empty. The quote screen runs in **Preview / Demo Mode** and shows the Service Fusion payload that will be posted. Copy the SMS summary or print the quote from that screen.
+Leave `VITE_QUOTE_API_URL` empty. The quote screen runs in **Preview / Demo Mode**.
+
+Homeowners use the client link at `/`. That page has no install prompt and no takeoff sheet. The owner and techs use `/pro`. That operator page can be installed, shares the client link from the current site origin, and opens the takeoff sheet. On GitHub Pages the same paths sit under `/Customer-quote-builder-/`. If a host cannot serve `/pro`, `?view=pro` or `#/pro` opens the operator view.
+
+## Phase 1 display rules
+
+The pricing engine is unchanged. The customer sees a range of **±$2,000** around the engine estimate, rounded to whole dollars. The low end never goes below **$0** (a $1,161 portable interlock would otherwise show −$839). Confirm that floor with Jack.
+
+The takeoff quantities are **default, confirm with Jack**. They are derived from generator size, ATS amperage, panel distance, and the site answers.
+
+The logo on screen is the official Turn 2 Electric artwork from turn2electrical.com, with the black field keyed out so it can sit on the glass header.
 
 ## Pricing rules
 
@@ -69,6 +79,6 @@ npx wrangler deploy
 
 ## Scripts
 
-- `npm test` — pricing, NEC 702.4 sizing, 400A / 100A logic, gas and trench math, discount and tax, and the Service Fusion payload and bridge.
+- `npm test` — pricing, NEC 702.4 sizing, 400A / 100A logic, gas and trench math, discount and tax, the Service Fusion payload and bridge, the customer price range (including the $0 floor), and takeoff quantities.
 - `npm run dev` — questionnaire.
 - `npm run build` — typecheck and production build.
