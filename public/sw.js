@@ -1,4 +1,5 @@
-const CACHE = "turn2-quote-v6"
+const CACHE_PREFIX = "turn2-quote-"
+const CACHE = "turn2-quote-v7"
 const PRECACHE = [
   "./",
   "./index.html",
@@ -19,19 +20,33 @@ function assetUrls(html) {
     .filter((url) => url.startsWith(self.registration.scope))
 }
 
+function isRequiredAsset(url) {
+  return /\.(?:js|css)(?:$|\?)/.test(url)
+}
+
 async function cacheHtml(response) {
+  if (!response.ok) return
   const cache = await caches.open(CACHE)
   const html = await response.clone().text()
+  const urls = assetUrls(html)
+  const required = urls.filter(isRequiredAsset)
+  const optional = urls.filter((url) => !isRequiredAsset(url))
+  await Promise.all(required.map((url) => cache.add(url)))
   await cache.put("./index.html", response.clone())
   await cache.put("./", response.clone())
-  await Promise.all(assetUrls(html).map((url) => cache.add(url).catch(() => undefined)))
+  await Promise.all(optional.map((url) => cache.add(url).catch(() => undefined)))
 }
 
 async function precacheShell() {
   const cache = await caches.open(CACHE)
   await cache.addAll(PRECACHE)
   const index = await fetch("./index.html", { cache: "reload" })
+  if (!index.ok) throw new Error("Quote shell is unavailable.")
   await cacheHtml(index)
+}
+
+async function cachedShell() {
+  return (await caches.match("./index.html", { ignoreVary: true })) || (await caches.match("./", { ignoreVary: true }))
 }
 
 self.addEventListener("install", (event) => {
@@ -42,7 +57,9 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
+      .then((keys) =>
+        Promise.all(keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE).map((key) => caches.delete(key))),
+      )
       .then(() => self.clients.claim()),
   )
 })
@@ -57,12 +74,13 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          event.waitUntil(cacheHtml(response.clone()))
-          return response
+          if (response.ok) {
+            event.waitUntil(cacheHtml(response.clone()))
+            return response
+          }
+          return cachedShell().then((cached) => cached || response)
         })
-        .catch(() =>
-          caches.match("./index.html", { ignoreVary: true }).then((cached) => cached || caches.match("./", { ignoreVary: true })),
-        ),
+        .catch(() => cachedShell()),
     )
     return
   }

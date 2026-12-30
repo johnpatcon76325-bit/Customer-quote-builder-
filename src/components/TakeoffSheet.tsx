@@ -1,18 +1,25 @@
 import { useMemo, useState } from "react"
 import { formatServiceAddress } from "../lib/lead.ts"
-import { buildTakeoff, buildTakeoffMessage, remainingPullList, TAKEOFF_RULE_TAG } from "../lib/takeoff.ts"
+import {
+  buildTakeoff,
+  buildTakeoffMessage,
+  reconcileTakeoffChecks,
+  remainingPullList,
+  TAKEOFF_CHECK_KEY,
+  TAKEOFF_RULE_TAG,
+  takeoffCheckSnapshot,
+  type TakeoffCheckRecord,
+} from "../lib/takeoff.ts"
 import { techEmailHref, techSmsHref } from "../lib/share.ts"
 import type { Quote } from "../lib/quote.ts"
 import type { Answers, Lead } from "../lib/types.ts"
 
-const STORAGE_KEY = "turn2-takeoff-truck-v1"
-
-function loadChecks(): Set<string> {
+function loadChecks(lines: ReturnType<typeof buildTakeoff>["lines"]): Set<string> {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    const raw = localStorage.getItem(TAKEOFF_CHECK_KEY)
     if (!raw) return new Set()
-    const parsed = JSON.parse(raw) as string[]
-    return new Set(Array.isArray(parsed) ? parsed : [])
+    const parsed = JSON.parse(raw) as Record<string, TakeoffCheckRecord>
+    return reconcileTakeoffChecks(lines, parsed && typeof parsed === "object" ? parsed : null)
   } catch {
     return new Set()
   }
@@ -30,7 +37,7 @@ export function TakeoffSheet({
   onBack: () => void
 }) {
   const sheet = useMemo(() => buildTakeoff(answers, quote), [answers, quote])
-  const [onTruck, setOnTruck] = useState<Set<string>>(() => loadChecks())
+  const [onTruck, setOnTruck] = useState<Set<string>>(() => loadChecks(sheet.lines))
   const remaining = remainingPullList(sheet.lines, onTruck)
   const address = formatServiceAddress(lead)
   const message = buildTakeoffMessage(sheet, onTruck, address)
@@ -41,7 +48,7 @@ export function TakeoffSheet({
       if (next.has(id)) next.delete(id)
       else next.add(id)
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify([...next]))
+        localStorage.setItem(TAKEOFF_CHECK_KEY, JSON.stringify(takeoffCheckSnapshot(sheet.lines, next)))
       } catch {
         // Private mode can refuse storage.
       }
@@ -54,8 +61,9 @@ export function TakeoffSheet({
       try {
         await navigator.share({ title: "Turn 2 tech takeoff", text: message })
         return
-      } catch {
-        // Fall through to SMS if the share sheet is cancelled or unavailable.
+      } catch (error) {
+        if (error instanceof DOMException && error.name === "AbortError") return
+        // Fall through to SMS if sharing is unavailable.
       }
     }
     window.location.href = techSmsHref(message)

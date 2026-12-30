@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Backdrop } from "./components/Backdrop.tsx"
 import { Logo } from "./components/Logo.tsx"
 import { QuoteView } from "./components/QuoteView.tsx"
@@ -12,6 +12,7 @@ import { cleanState, firstCustomerError, firstCustomerErrorKey, formatPhone, for
 import { formatPriceRange } from "./lib/range.ts"
 import { buildQuote } from "./lib/quote.ts"
 import { clearSession, loadSession, saveSession } from "./lib/storage.ts"
+import { clearTakeoffChecks } from "./lib/takeoff.ts"
 import { QUOTE_STEP, WIZARD_LABELS, emptyAnswers, emptyLead, type Answers, type Lead } from "./lib/types.ts"
 
 type Screen = "splash" | "wizard" | "quote" | "thanks" | "takeoff"
@@ -58,8 +59,15 @@ export default function App() {
   const [customerErrors, setCustomerErrors] = useState<LeadErrors>({})
   const [returnToQuote, setReturnToQuote] = useState(false)
   const [demoThanks, setDemoThanks] = useState(false)
+  const [webhookFailed, setWebhookFailed] = useState(false)
+  const [takeoffFrom, setTakeoffFrom] = useState<"quote" | "thanks">("quote")
+  const draftEpoch = useRef(0)
   const quote = useMemo(() => buildQuote(answers), [answers])
   const endpoint = import.meta.env.VITE_QUOTE_API_URL?.trim() ?? ""
+
+  function invalidateDraft() {
+    draftEpoch.current += 1
+  }
 
   useEffect(() => {
     const persistedStep = screen === "quote" || screen === "thanks" || screen === "takeoff" ? QUOTE_STEP : step
@@ -151,6 +159,7 @@ export default function App() {
   }
 
   function editCustomer() {
+    invalidateDraft()
     setReturnToQuote(true)
     const errors = validateCustomer(lead)
     go(0)
@@ -162,7 +171,9 @@ export default function App() {
   }
 
   function restart() {
+    invalidateDraft()
     clearSession()
+    clearTakeoffChecks()
     setAnswers(emptyAnswers())
     setLead(emptyLead())
     setPhotos({})
@@ -171,6 +182,8 @@ export default function App() {
     setCustomerErrors({})
     setReturnToQuote(false)
     setDemoThanks(false)
+    setWebhookFailed(false)
+    setTakeoffFrom("quote")
     setStep(0)
     setScreen("splash")
   }
@@ -253,18 +266,39 @@ export default function App() {
               endpoint={endpoint}
               onRestart={restart}
               onEditCustomer={editCustomer}
-              onChangePackage={() => go(5)}
-              onTakeoff={() => setScreen("takeoff")}
-              onSent={() => {
+              onChangePackage={() => {
+                invalidateDraft()
+                go(5)
+              }}
+              onTakeoff={() => {
+                setTakeoffFrom("quote")
+                setScreen("takeoff")
+              }}
+              submitEpoch={draftEpoch.current}
+              onSent={(result, epoch) => {
+                if (epoch !== draftEpoch.current) return
                 setDemoThanks(!endpoint)
+                setWebhookFailed(result?.webhook === "failed")
                 setScreen("thanks")
               }}
             />
           ) : null}
           {screen === "thanks" ? (
-            <ThankYou lead={lead} quote={quote} demo={demoThanks || !endpoint} onTakeoff={() => setScreen("takeoff")} onRestart={restart} />
+            <ThankYou
+              lead={lead}
+              quote={quote}
+              demo={demoThanks || !endpoint}
+              webhookFailed={webhookFailed}
+              onTakeoff={() => {
+                setTakeoffFrom("thanks")
+                setScreen("takeoff")
+              }}
+              onRestart={restart}
+            />
           ) : null}
-          {screen === "takeoff" ? <TakeoffSheet answers={answers} quote={quote} lead={lead} onBack={() => setScreen(demoThanks || screen === "takeoff" ? "quote" : "quote")} /> : null}
+          {screen === "takeoff" ? (
+            <TakeoffSheet answers={answers} quote={quote} lead={lead} onBack={() => setScreen(takeoffFrom)} />
+          ) : null}
         </main>
       ) : null}
 

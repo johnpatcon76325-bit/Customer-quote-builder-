@@ -54,7 +54,7 @@ export function Field({
   children: ReactNode
 }) {
   return (
-    <label id={fieldId} className="customer-field glass block rounded-[18px] px-4 py-2.5">
+    <label id={fieldId} className="customer-field glass block rounded-[18px] px-4 py-2.5 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#df2027]">
       <span className="block text-xs text-[#ddd]">{label}</span>
       {hint ? <span className="mt-0.5 block text-sm text-[#ddd]">{hint}</span> : null}
       <span className="mt-0.5 block">{children}</span>
@@ -64,7 +64,7 @@ export function Field({
 }
 
 export const controlClass =
-  "w-full bg-transparent text-base text-white outline-none placeholder:text-white/35"
+  "w-full bg-transparent text-base text-white outline-none placeholder:text-white/35 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#df2027]"
 
 export function SectionTitle({ eyebrow, title, children }: { eyebrow: string; title: string; children?: ReactNode }) {
   return (

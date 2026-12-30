@@ -34,6 +34,7 @@ export function QuoteView({
   onSent,
   onTakeoff,
   onChangePackage,
+  submitEpoch,
 }: {
   quote: Quote
   answers: Answers
@@ -43,9 +44,10 @@ export function QuoteView({
   endpoint: string
   onRestart: () => void
   onEditCustomer: () => void
-  onSent: (result: SendResult | null) => void
+  onSent: (result: SendResult | null, epoch: number) => void
   onTakeoff: () => void
   onChangePackage: () => void
+  submitEpoch: number
 }) {
   const [honeypot, setHoneypot] = useState("")
   const [sending, setSending] = useState(false)
@@ -81,9 +83,10 @@ export function QuoteView({
       return
     }
     if (demo) {
-      onSent(null)
+      onSent(null, submitEpoch)
       return
     }
+    const epoch = submitEpoch
     setSending(true)
     try {
       const response = await fetch(endpoint, {
@@ -101,7 +104,7 @@ export function QuoteView({
       })
       const data = (await response.json()) as { ok?: boolean; error?: string; estimate?: SendResult["estimate"]; webhook?: string }
       if (!response.ok || !data.ok) throw new Error(data.error || "Turn 2 could not save this quote.")
-      onSent({ estimate: data.estimate, webhook: data.webhook })
+      onSent({ estimate: data.estimate, webhook: data.webhook }, epoch)
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : "Turn 2 could not save this quote.")
     } finally {
@@ -256,7 +259,7 @@ export function QuoteView({
               {showPayload ? "Hide payload" : "Preview payload"}
             </button>
           ) : null}
-          <button type="button" className="min-h-11 px-3 text-sm text-[#ddd]" onClick={onRestart}>
+          <button type="button" className="min-h-11 px-3 text-sm text-[#ddd] disabled:opacity-60" disabled={sending} onClick={onRestart}>
             Start over
           </button>
           {copied ? <span className="self-center text-sm">{copied}</span> : null}

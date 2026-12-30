@@ -7,12 +7,14 @@ export function ThankYou({
   lead,
   quote,
   demo,
+  webhookFailed = false,
   onTakeoff,
   onRestart,
 }: {
   lead: Lead
   quote: Quote
   demo: boolean
+  webhookFailed?: boolean
   onTakeoff: () => void
   onRestart: () => void
 }) {
@@ -30,6 +32,9 @@ export function ThankYou({
       </p>
       {demo ? (
         <p className="mt-3 max-w-[320px] text-sm text-[#ddd]">Preview mode: this quote was not posted to Service Fusion.</p>
+      ) : null}
+      {webhookFailed ? (
+        <p className="mt-3 max-w-[320px] text-sm text-[#ffd0d2]">The estimate was saved. The text follow-up did not send.</p>
       ) : null}
       <div className="glass mt-8 w-full rounded-[26px] px-5 py-4 text-left">
         <Row label="Package" value={quoteModelLabel(quote)} />

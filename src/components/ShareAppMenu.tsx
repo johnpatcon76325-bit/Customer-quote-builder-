@@ -4,8 +4,10 @@ import { appShareEmailHref, appShareMessage, appShareSmsHref, appShareUrl, APP_S
 export function ShareAppMenu() {
   const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState(false)
+  const [copyFailed, setCopyFailed] = useState(false)
   const [canNativeShare, setCanNativeShare] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
+  const buttonRef = useRef<HTMLButtonElement>(null)
   const menuId = useId()
   const url = typeof window === "undefined" ? "" : appShareUrl(window.location.origin, import.meta.env.BASE_URL)
   const message = appShareMessage(url)
@@ -20,7 +22,10 @@ export function ShareAppMenu() {
       if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
     }
     function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpen(false)
+      if (event.key === "Escape") {
+        setOpen(false)
+        buttonRef.current?.focus()
+      }
     }
     document.addEventListener("mousedown", onPointer)
     document.addEventListener("keydown", onKey)
@@ -33,10 +38,12 @@ export function ShareAppMenu() {
   async function copyLink() {
     try {
       await navigator.clipboard.writeText(url)
+      setCopyFailed(false)
       setCopied(true)
       window.setTimeout(() => setCopied(false), 2000)
     } catch {
       setCopied(false)
+      setCopyFailed(true)
     }
   }
 
@@ -52,6 +59,7 @@ export function ShareAppMenu() {
   return (
     <div ref={rootRef} className="relative shrink-0">
       <button
+        ref={buttonRef}
         type="button"
         className="glass flex min-h-11 min-w-11 items-center justify-center rounded-full px-3 text-sm font-semibold"
         aria-expanded={open}
@@ -101,6 +109,12 @@ export function ShareAppMenu() {
           >
             {copied ? "Link copied" : "Copy link"}
           </button>
+          {copyFailed ? (
+            <p className="px-4 py-2 text-sm text-[#ffd0d2]">
+              Copy failed. Select this link:
+              <span className="mt-1 block select-all break-all text-white">{url}</span>
+            </p>
+          ) : null}
         </div>
       ) : null}
     </div>

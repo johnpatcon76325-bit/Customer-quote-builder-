@@ -117,7 +117,10 @@ export function buildTakeoff(answers: Answers, quote: Quote): TakeoffSheet {
       lines.push(line("portable-cord", "Equipment", "50A generator cord, 25 ft", 1, "ea", "Included with the 50A kit.", "One 25 ft cord on the 50A package"))
     }
     lines.push(
-      line("portable-inlet-wire", "Wire", `${gauge.hot} inlet conductors`, wireFt * 3, "ft", "Two hots and a neutral/ground as required by the inlet.", "Panel-to-inlet run plus 10 ft slack, 3 conductors"),
+      line("portable-inlet-wire", "Wire", `${gauge.hot} inlet conductors`, wireFt * 3, "ft", "Two hots and a neutral as required by the inlet.", "Panel-to-inlet run plus 10 ft slack, 3 conductors"),
+    )
+    lines.push(
+      line("portable-inlet-ground", "Wire", `${gauge.ground} equipment ground`, wireFt, "ft", "Separate equipment-ground conductor for the inlet run.", "Panel-to-inlet run plus 10 ft slack"),
     )
     lines.push(
       line("portable-pvc", "Conduit", '1" PVC conduit', distanceFt, "ft", "Short run from the panel to the inlet.", "Use the panel-distance band"),
@@ -134,7 +137,7 @@ export function buildTakeoff(answers: Answers, quote: Quote): TakeoffSheet {
         quote.active?.brand === "generac"
           ? ats.count === 2
             ? ADDONS.generacAts.name
-            : "Generac 200A automatic transfer switch"
+            : `Generac ${ats.amps}A automatic transfer switch`
           : ats.count === 2
             ? ADDONS.kohlerAts.name
             : ats.amps === 100
@@ -354,6 +357,46 @@ export function remainingPullList(lines: TakeoffLine[], onTruck: ReadonlySet<str
   return lines.filter((entry) => !onTruck.has(entry.id))
 }
 
+export const TAKEOFF_CHECK_KEY = "turn2-takeoff-truck-v2"
+
+export interface TakeoffCheckRecord {
+  name: string
+  quantity: number
+  unit: string
+}
+
+export function reconcileTakeoffChecks(
+  lines: TakeoffLine[],
+  saved: Record<string, TakeoffCheckRecord> | null | undefined,
+): Set<string> {
+  const next = new Set<string>()
+  if (!saved) return next
+  for (const entry of lines) {
+    const previous = saved[entry.id]
+    if (previous && previous.name === entry.name && previous.quantity === entry.quantity && previous.unit === entry.unit) {
+      next.add(entry.id)
+    }
+  }
+  return next
+}
+
+export function takeoffCheckSnapshot(lines: TakeoffLine[], onTruck: ReadonlySet<string>): Record<string, TakeoffCheckRecord> {
+  const items: Record<string, TakeoffCheckRecord> = {}
+  for (const entry of lines) {
+    if (onTruck.has(entry.id)) items[entry.id] = { name: entry.name, quantity: entry.quantity, unit: entry.unit }
+  }
+  return items
+}
+
+export function clearTakeoffChecks(): void {
+  try {
+    localStorage.removeItem(TAKEOFF_CHECK_KEY)
+    localStorage.removeItem("turn2-takeoff-truck-v1")
+  } catch {
+    // Private mode can refuse storage.
+  }
+}
+
 export function buildTakeoffMessage(sheet: TakeoffSheet, onTruck: ReadonlySet<string>, address?: string): string {
   const remaining = remainingPullList(sheet.lines, onTruck)
   const lines = [
@@ -364,7 +407,7 @@ export function buildTakeoffMessage(sheet: TakeoffSheet, onTruck: ReadonlySet<st
     `Panel distance: ${sheet.panelDistanceLabel} (${sheet.panelDistanceFt} ft)`,
     "",
     "Still to pull:",
-    ...(remaining.length === 0 ? ["Nothing left — truck is loaded."] : remaining.map((entry) => `• ${entry.quantity} ${entry.unit} ${entry.name}`)),
+    ...(remaining.length === 0 ? ["Nothing left. The truck is loaded."] : remaining.map((entry) => `• ${entry.quantity} ${entry.unit} ${entry.name}`)),
     "",
     `Already on truck: ${onTruck.size} of ${sheet.lines.length}`,
     `Rules: ${TAKEOFF_RULE_TAG}`,

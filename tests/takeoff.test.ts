@@ -5,6 +5,7 @@ import {
   buildTakeoff,
   feederGauge,
   panelDistanceFeet,
+  reconcileTakeoffChecks,
   remainingPullList,
   TAKEOFF_RULE_TAG,
 } from "../src/lib/takeoff.ts"
@@ -62,6 +63,16 @@ describe("tech takeoff quantities", () => {
     const sheet = buildTakeoff(answers, quote)
     expect(sheet.lines.find((entry) => entry.id === "wire-hot")?.name).toContain("3 AWG Cu")
     expect(sheet.lines.find((entry) => entry.id === "flex")?.name).toContain("1-1/2")
+    expect(sheet.lines.find((entry) => entry.id === "ats")?.name).toBe("Kohler 100A automatic transfer switch")
+  })
+
+  it("names a 100A Generac transfer switch from the planned amperage", () => {
+    const answers = answered({ brand: "generac", serviceAmps: "100", sqft: "under_2000", acCount: 1 })
+    const quote = buildQuote(answers)
+    expect(atsPlan(answers, quote).amps).toBe(100)
+    expect(buildTakeoff(answers, quote).lines.find((entry) => entry.id === "ats")?.name).toBe(
+      "Generac 100A automatic transfer switch",
+    )
   })
 
   it("builds a portable pull list and updates the remaining list live", () => {
@@ -69,10 +80,23 @@ describe("tech takeoff quantities", () => {
     const sheet = buildTakeoff(answers, buildQuote(answers))
     expect(sheet.atsCount).toBe(0)
     expect(sheet.lines.some((entry) => entry.id === "portable-kit")).toBe(true)
+    expect(sheet.lines.find((entry) => entry.id === "portable-inlet-wire")?.detail).toContain("Two hots and a neutral")
+    expect(sheet.lines.find((entry) => entry.id === "portable-inlet-ground")?.name).toContain("10 AWG Cu")
     expect(sheet.lines.some((entry) => entry.id === "ats")).toBe(false)
     expect(panelDistanceFeet("16_30")).toBe(30)
     const remaining = remainingPullList(sheet.lines, new Set(["portable-kit", "ppe"]))
     expect(remaining.some((entry) => entry.id === "portable-kit")).toBe(false)
     expect(remaining.length).toBe(sheet.lines.length - 2)
+  })
+
+  it("drops saved truck checks when a line name or quantity changes", () => {
+    const first = buildTakeoff(answered({ brand: "kohler", serviceAmps: "200", electricalRun: "le_15" }), buildQuote(answered({ brand: "kohler", serviceAmps: "200", electricalRun: "le_15" })))
+    const saved = Object.fromEntries(first.lines.map((entry) => [entry.id, { name: entry.name, quantity: entry.quantity, unit: entry.unit }]))
+    const nextAnswers = answered({ brand: "generac", serviceAmps: "400", electricalRun: "31_50" })
+    const next = buildTakeoff(nextAnswers, buildQuote(nextAnswers))
+    const kept = reconcileTakeoffChecks(next.lines, saved)
+    expect(kept.has("ats")).toBe(false)
+    expect(kept.has("wire-hot")).toBe(false)
+    expect(remainingPullList(next.lines, kept).length).toBeGreaterThan(0)
   })
 })
