@@ -99,6 +99,8 @@ describe("Step 1 customer info", () => {
     expect(sms).toContain("(919) 555-0148 · mary@example.com")
     expect(sms).toContain("14 Oak Lane, Cary, NC 27513")
     expect(sms).toContain("NC Electrical License #34860")
+    expect(sms).toContain("Estimated price range:")
+    expect(sms).not.toContain("Estimated total")
   })
 
   it("moves a saved pre-contact session onto the new first step when details are missing", () => {
