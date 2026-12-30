@@ -46,7 +46,7 @@ describe("Service Fusion payload builder", () => {
       quote,
       answers,
       lead,
-      photoLabels: ["Main Electrical Panel — Door Open"],
+      photoLabels: ["Main Electrical Panel, Door Open"],
     })
 
     expect(estimate.customer_name).toBe("4812")
@@ -86,7 +86,7 @@ describe("Service Fusion payload builder", () => {
     expect(estimate.tech_notes).toContain("mary@example.com")
     expect(estimate.tech_notes).toContain("14 Oak Lane, Cary, NC 27513")
     expect(estimate.tech_notes).toContain("Gate code 1234")
-    expect(estimate.tech_notes).toContain("Main Electrical Panel — Door Open")
+    expect(estimate.tech_notes).toContain("Main Electrical Panel, Door Open")
     expect(estimate.tech_notes).not.toContain("data:image")
   })
 
@@ -135,6 +135,8 @@ describe("Service Fusion payload builder", () => {
     expect(preview.sms).toContain("mary@example.com")
     expect(preview.sms).toContain("14 Oak Lane, Cary, NC 27513")
     expect(preview.sms).toContain("NC Electrical License #34860")
+    expect(preview.sms).toContain("Estimated price range:")
+    expect(preview.sms).not.toContain("Estimated total")
   })
 
   it("sends the service state from step 1 and defaults a blank state to NC", () => {

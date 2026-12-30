@@ -7,7 +7,9 @@ import {
   RANGE_PAD_DOLLARS,
   roundToWholeDollars,
 } from "../src/lib/range.ts"
-import { buildCustomerQuoteMessage } from "../src/lib/share.ts"
+import { buildSmsSummary } from "../src/lib/sms.ts"
+import { buildCustomerQuoteMessage, customerEmailHref, customerSmsHref } from "../src/lib/share.ts"
+import { emptyLead } from "../src/lib/types.ts"
 import { answered } from "./helpers.ts"
 
 describe("customer price range", () => {
@@ -57,5 +59,35 @@ describe("customer price range", () => {
     expect(RANGE_DISCLAIMER).toBe(
       "This range is based on the photos and information you provided. Final pricing is confirmed after an on-site review.",
     )
+  })
+
+  it("puts the range and disclaimer on SMS, email, print, and the follow-up SMS, without the exact total", () => {
+    const quote = buildQuote(answered())
+    const lead = {
+      ...emptyLead(),
+      firstName: "Sarah",
+      lastName: "Mitchell",
+      phone: "(919) 555-0142",
+      email: "sarah.mitchell@example.com",
+      street: "124 Oakwood Drive",
+      city: "Cary",
+      state: "NC",
+      zip: "27513",
+    }
+    const range = formatPriceRange(quote.totalCents)
+    const exact = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(quote.totalCents / 100)
+    const printBody = buildCustomerQuoteMessage(quote, lead)
+    const smsBody = decodeURIComponent(customerSmsHref(quote, lead).split("body=")[1] ?? "")
+    const emailHref = customerEmailHref(quote, lead)
+    const emailBody = decodeURIComponent(emailHref.split("body=")[1] ?? "")
+    const followUp = buildSmsSummary(quote, lead)
+
+    for (const text of [printBody, smsBody, emailBody, followUp]) {
+      expect(text).toContain(`Estimated price range: ${range}`)
+      expect(text).toContain(RANGE_DISCLAIMER)
+      expect(text).not.toContain(exact)
+      expect(text).not.toContain("Estimated total")
+      expect(text).not.toMatch(/\$\d+\.\d{2}/)
+    }
   })
 })

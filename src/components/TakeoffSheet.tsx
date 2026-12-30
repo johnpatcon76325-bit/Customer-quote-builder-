@@ -64,13 +64,13 @@ export function TakeoffSheet({
   const groups = [...new Set(sheet.lines.map((entry) => entry.group))]
 
   return (
-    <div className="print-sheet pb-8">
+    <div className="print-sheet min-w-0 overflow-x-hidden pb-8">
       <div className="flex items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-[30px] font-bold tracking-[-0.04em]">Tech takeoff</h1>
-          <p className="mt-2 text-sm text-[#ddd]">{address || "Service address from Step 1"}</p>
+          <p className="mt-2 break-words text-sm text-[#ddd]">{address || "Service address from Step 1"}</p>
         </div>
-        <button type="button" className="no-print min-h-11 text-sm underline underline-offset-4" onClick={onBack}>
+        <button type="button" className="no-print min-h-11 shrink-0 text-sm underline underline-offset-4" onClick={onBack}>
           Back
         </button>
       </div>
@@ -170,9 +170,9 @@ export function TakeoffSheet({
 
 function InputRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between gap-3">
-      <dt className="text-[#ddd]">{label}</dt>
-      <dd className="text-right">{value}</dd>
+    <div className="flex min-w-0 justify-between gap-3">
+      <dt className="shrink-0 text-[#ddd]">{label}</dt>
+      <dd className="min-w-0 break-words text-right">{value}</dd>
     </div>
   )
 }

@@ -82,7 +82,7 @@ export const PAD_CHOICES: Choice<PadChoice>[] = [
 ]
 
 export const PHOTO_SLOTS = [
-  { id: "panel", label: "Main Electrical Panel — Door Open", hint: "Open the door so the breaker numbers are readable." },
+  { id: "panel", label: "Main Electrical Panel, Door Open", hint: "Open the door so the breaker numbers are readable." },
   { id: "meter", label: "Exterior Electric Meter Wall", hint: "Step back so the meter and the wall both show." },
   { id: "gas", label: "Gas Meter / Propane Tank", hint: "Include the meter or tank and the side of the house." },
   { id: "pad", label: "Proposed Generator Pad Location", hint: "Show the spot and anything in the way, like a deck or AC unit." },

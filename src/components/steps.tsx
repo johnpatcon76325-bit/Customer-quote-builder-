@@ -50,7 +50,7 @@ export function StepCustomer({
       </SectionTitle>
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
-          <Field label="First name" error={errors.firstName}>
+          <Field label="First name" error={errors.firstName} fieldId="customer-field-firstName">
             <input
               id="customer-firstName"
               className={fieldClass}
@@ -62,7 +62,7 @@ export function StepCustomer({
               onChange={(event) => onChange({ firstName: event.target.value })}
             />
           </Field>
-          <Field label="Last name" error={errors.lastName}>
+          <Field label="Last name" error={errors.lastName} fieldId="customer-field-lastName">
             <input
               id="customer-lastName"
               className={fieldClass}
@@ -74,7 +74,7 @@ export function StepCustomer({
             />
           </Field>
         </div>
-        <Field label="Mobile phone" error={errors.phone}>
+        <Field label="Mobile phone" error={errors.phone} fieldId="customer-field-phone">
           <input
             id="customer-phone"
             className={fieldClass}
@@ -89,7 +89,7 @@ export function StepCustomer({
             onChange={(event) => onChange({ phone: event.target.value })}
           />
         </Field>
-        <Field label="Email" error={errors.email}>
+        <Field label="Email" error={errors.email} fieldId="customer-field-email">
           <input
             id="customer-email"
             className={fieldClass}
@@ -108,7 +108,7 @@ export function StepCustomer({
           <p className="flex items-center gap-2 text-sm font-medium">
             <span aria-hidden="true">⌖</span> Service address
           </p>
-          <Field label="Street" error={errors.street}>
+          <Field label="Street" error={errors.street} fieldId="customer-field-street">
             <input
               id="customer-street"
               className={fieldClass}
@@ -121,7 +121,7 @@ export function StepCustomer({
             />
           </Field>
           <div className="grid grid-cols-[1.5fr_0.7fr_1fr] gap-2">
-            <Field label="City" error={errors.city}>
+            <Field label="City" error={errors.city} fieldId="customer-field-city">
               <input
                 id="customer-city"
                 className={fieldClass}
@@ -134,7 +134,7 @@ export function StepCustomer({
               />
             </Field>
             <div>
-              <Field label="State" error={errors.state}>
+              <Field label="State" error={errors.state} fieldId="customer-field-state">
                 <input
                   id="customer-state"
                   className={`${fieldClass} text-center uppercase tracking-widest`}
@@ -150,7 +150,7 @@ export function StepCustomer({
               </Field>
             </div>
             <div>
-              <Field label="ZIP" error={errors.zip}>
+              <Field label="ZIP" error={errors.zip} fieldId="customer-field-zip">
                 <input
                   id="customer-zip"
                   className={fieldClass}

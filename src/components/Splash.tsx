@@ -2,7 +2,7 @@ import { Logo } from "./Logo.tsx"
 
 export function Splash({ onStart }: { onStart: () => void }) {
   return (
-    <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-lg flex-col px-6 pb-8 pt-10">
+    <div className="relative z-10 mx-auto flex min-h-[calc(100dvh-6.5rem)] w-full max-w-lg flex-col px-6 pb-8 pt-4">
       <div className="flex flex-1 flex-col items-center justify-center text-center">
         <div className="glass grid size-48 place-items-center rounded-[43px] p-4 shadow-[0_20px_60px_#000,0_0_0_1px_rgba(255,255,255,0.2)]">
           <Logo className="h-auto w-full" />

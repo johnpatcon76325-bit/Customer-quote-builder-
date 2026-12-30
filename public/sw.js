@@ -1,4 +1,4 @@
-const CACHE = "turn2-quote-v5"
+const CACHE = "turn2-quote-v6"
 const PRECACHE = [
   "./",
   "./index.html",

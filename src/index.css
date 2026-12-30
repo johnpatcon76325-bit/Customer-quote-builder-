@@ -16,6 +16,8 @@ html,
 body,
 #root {
   min-height: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
   background: #000;
   color: #fff;
 }
@@ -23,6 +25,12 @@ body,
 body {
   margin: 0;
   font-family: var(--font-sans);
+}
+
+img,
+svg,
+video {
+  max-width: 100%;
 }
 
 button,
@@ -84,12 +92,15 @@ button {
 @keyframes step-enter {
   from {
     opacity: 0;
-    transform: translateX(12px);
   }
   to {
     opacity: 1;
-    transform: none;
   }
+}
+
+.customer-field {
+  scroll-margin-top: 5.5rem;
+  scroll-margin-bottom: 12rem;
 }
 
 @media (prefers-reduced-motion: reduce) {

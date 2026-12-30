@@ -1,6 +1,6 @@
-import { COMPANY, LICENSE, VIRTUAL_ESTIMATE_BANNER } from "./catalog.ts"
+import { COMPANY, LICENSE } from "./catalog.ts"
 import { formatPhone, formatServiceAddress, fullName, phoneDigits } from "./lead.ts"
-import { formatMoney } from "./money.ts"
+import { formatPriceRange, RANGE_DISCLAIMER } from "./range.ts"
 import type { Quote } from "./quote.ts"
 import type { Lead } from "./types.ts"
 
@@ -23,8 +23,8 @@ export function buildSmsSummary(quote: Quote, lead?: Partial<Lead> | string): st
   if (contact.street?.trim() || contact.city?.trim() || contact.zip?.trim()) lines.push(address)
   lines.push(
     quote.headline,
-    `Estimated total ${formatMoney(quote.totalCents)} after the 10% generator discount`,
-    VIRTUAL_ESTIMATE_BANNER,
+    `Estimated price range: ${formatPriceRange(quote.totalCents)}`,
+    RANGE_DISCLAIMER,
     "Financing available. Card payments add a 4% processing fee.",
     LICENSE,
   )

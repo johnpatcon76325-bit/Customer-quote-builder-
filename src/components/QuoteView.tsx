@@ -1,6 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react"
 import { CARD_FEE_PERCENT, COMPANY, LICENSE } from "../lib/catalog.ts"
-import { formatMoney } from "../lib/money.ts"
 import { PHOTO_SLOTS } from "../lib/options.ts"
 import type { Quote, QuoteSection } from "../lib/quote.ts"
 import { customerReady, formatServiceAddress, fullName } from "../lib/lead.ts"
@@ -70,7 +69,7 @@ export function QuoteView({
       await navigator.clipboard.writeText(text)
       setCopied(label)
     } catch {
-      setCopied("Copy failed — select the text instead")
+      setCopied("Copy failed. Select the text instead.")
     }
   }
 
@@ -175,15 +174,12 @@ export function QuoteView({
                   <h2 className="text-xs font-semibold uppercase tracking-[0.14em] text-[#ddd]">{group.title}</h2>
                   <ul className="mt-2 divide-y divide-white/10">
                     {lines.map((entry) => (
-                      <li key={entry.id} className="flex items-start justify-between gap-4 py-3">
-                        <div>
-                          <p className="font-medium leading-snug">
-                            {entry.name}
-                            {entry.quantity > 1 ? ` × ${entry.quantity}` : ""}
-                          </p>
-                          {entry.detail ? <p className="mt-1 text-sm leading-snug text-[#ddd]">{entry.detail}</p> : null}
-                        </div>
-                        <p className="shrink-0 font-semibold tabular-nums">{formatMoney(entry.amountCents)}</p>
+                      <li key={entry.id} className="py-3">
+                        <p className="font-medium leading-snug">
+                          {entry.name}
+                          {entry.quantity > 1 ? ` × ${entry.quantity}` : ""}
+                        </p>
+                        {entry.detail ? <p className="mt-1 text-sm leading-snug text-[#ddd]">{entry.detail}</p> : null}
                       </li>
                     ))}
                   </ul>
@@ -192,19 +188,15 @@ export function QuoteView({
             })}
           </div>
           <dl className="mt-2 space-y-2 border-t border-white/15 pt-4 text-sm">
-            <Row label="Subtotal" value={formatMoney(quote.subtotalCents)} />
-            <Row label="10% Generator Discount" value={formatMoney(-quote.discountCents)} />
-            {quote.taxCents > 0 ? <Row label="NC sales/service tax (7.5%)" value={formatMoney(quote.taxCents)} /> : null}
-            <Row label="Engine estimate" value={formatMoney(quote.totalCents)} />
-            <Row label="Displayed range" value={formatPriceRange(quote.totalCents)} />
+            <Row label="10% Generator Discount" value="Applied to the generator package" />
+            <Row label="Estimated price range" value={formatPriceRange(quote.totalCents)} />
           </dl>
           <div className="mt-4 space-y-2 text-sm leading-relaxed text-[#ddd]">
             <p>{RANGE_DISCLAIMER}</p>
             <p>{quote.taxNote}</p>
             <p>Financing available. Ask {COMPANY} for monthly options.</p>
             <p>
-              Card payments add a {CARD_FEE_PERCENT}% processing fee ({formatMoney(quote.cardFeeCents)} on this estimate). Check and ACH are not charged this
-              fee.
+              Card payments add a {CARD_FEE_PERCENT}% processing fee. Check and ACH are not charged this fee.
             </p>
             <p>{LICENSE}</p>
           </div>

@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from "react"
 import { Backdrop } from "./components/Backdrop.tsx"
 import { Logo } from "./components/Logo.tsx"
 import { QuoteView } from "./components/QuoteView.tsx"
+import { ShareAppMenu } from "./components/ShareAppMenu.tsx"
 import { Splash } from "./components/Splash.tsx"
 import { StepCustomer, StepHome, StepLoads, StepPackage, StepPhotos, StepSite, type SlotPhoto } from "./components/steps.tsx"
 import { TakeoffSheet } from "./components/TakeoffSheet.tsx"
 import { ThankYou } from "./components/ThankYou.tsx"
+import { consumeFreshStart } from "./lib/app-share.ts"
 import { cleanState, firstCustomerError, firstCustomerErrorKey, formatPhone, formatZip, validateCustomer, type LeadErrors } from "./lib/lead.ts"
 import { formatPriceRange } from "./lib/range.ts"
 import { buildQuote } from "./lib/quote.ts"
@@ -33,8 +35,19 @@ function missing(step: number, answers: Answers): string {
   return ""
 }
 
+function bootSession() {
+  if (typeof window === "undefined") return loadSession()
+  const start = consumeFreshStart(window.location.search, window.location.pathname, window.location.hash)
+  if (start.fresh) {
+    clearSession()
+    window.history.replaceState({}, "", start.nextUrl)
+    return null
+  }
+  return loadSession()
+}
+
 export default function App() {
-  const stored = useMemo(() => loadSession(), [])
+  const stored = useMemo(() => bootSession(), [])
   const [screen, setScreen] = useState<Screen>(stored && (stored.step > 0 || stored.maxStep > 0) ? (stored.step >= QUOTE_STEP ? "quote" : "wizard") : "splash")
   const [step, setStep] = useState(stored?.step && stored.step < QUOTE_STEP ? stored.step : 0)
   const [maxStep, setMaxStep] = useState(stored?.maxStep ?? 0)
@@ -91,12 +104,12 @@ export default function App() {
     setHint(key ? (errors[key] ?? "") : "")
     if (!key) return
     window.setTimeout(() => {
+      const field = document.getElementById(`customer-field-${key}`)
       const node = document.getElementById(`customer-${key}`)
-      if (node instanceof HTMLInputElement) {
-        node.scrollIntoView({ behavior: "smooth", block: "center" })
-        node.focus()
-      }
-    }, 0)
+      const target = field ?? node
+      target?.scrollIntoView({ behavior: "smooth", block: "nearest" })
+      if (node instanceof HTMLInputElement) node.focus()
+    }, 50)
   }
 
   function forward() {
@@ -164,52 +177,54 @@ export default function App() {
 
   const primaryLabel = returnToQuote && step === 0 ? "Save" : step === WIZARD_LABELS.length - 1 ? "See quote" : "Continue"
   const showWizardChrome = screen === "wizard"
-  const showHeader = screen !== "splash"
 
   return (
-    <div className="relative min-h-dvh text-white">
+    <div className="relative min-h-dvh overflow-x-hidden text-white">
       <Backdrop />
+
+      <div className="relative z-20 mx-auto w-full max-w-lg px-3 pt-3 lg:max-w-2xl">
+        <header className="glass-header no-print rounded-[28px] px-3 pb-3 pt-2 sm:px-4">
+          <div className="flex min-h-[51px] items-center justify-between gap-2">
+            <Logo className="h-[44px] w-[108px] shrink-0 object-contain object-left sm:h-[51px] sm:w-[125px]" />
+            <p className="min-w-0 flex-1 text-right text-[11px] leading-snug text-[#ddd] sm:text-xs">
+              Virtual
+              <br />
+              Generator Quote
+            </p>
+            <ShareAppMenu />
+          </div>
+          {showWizardChrome ? (
+            <div className="pt-1">
+              <div className="mb-2 flex justify-between gap-2 text-xs text-[#ddd]">
+                <span>
+                  Step {step + 1} of {WIZARD_LABELS.length}
+                </span>
+                <span className="truncate">{WIZARD_LABELS[step]}</span>
+              </div>
+              <div className="grid grid-cols-6 gap-1.5">
+                {WIZARD_LABELS.map((label, index) => (
+                  <button
+                    key={label}
+                    type="button"
+                    disabled={index > maxStep}
+                    aria-label={label}
+                    onClick={() => index <= maxStep && go(index)}
+                    className={`h-1 rounded-full ${index <= step ? "bg-[#df2027]" : "bg-[#444]"}`}
+                  />
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </header>
+      </div>
+
       {screen === "splash" ? <Splash onStart={() => setScreen("wizard")} /> : null}
 
-      {showHeader ? (
-        <div className="relative z-10 mx-auto w-full max-w-lg px-3 pt-3 lg:max-w-2xl">
-          <header className="glass-header no-print rounded-[28px] px-4 pb-3 pt-2">
-            <div className="flex h-[51px] items-center justify-between gap-3">
-              <Logo className="h-[51px] w-[125px] object-contain object-left" />
-              <p className="text-right text-xs leading-snug text-[#ddd]">
-                Virtual
-                <br />
-                Generator Quote
-              </p>
-            </div>
-            {showWizardChrome ? (
-              <div className="pt-1">
-                <div className="mb-2 flex justify-between text-xs text-[#ddd]">
-                  <span>
-                    Step {step + 1} of {WIZARD_LABELS.length}
-                  </span>
-                  <span>{WIZARD_LABELS[step]}</span>
-                </div>
-                <div className="grid grid-cols-6 gap-1.5">
-                  {WIZARD_LABELS.map((label, index) => (
-                    <button
-                      key={label}
-                      type="button"
-                      disabled={index > maxStep}
-                      aria-label={label}
-                      onClick={() => index <= maxStep && go(index)}
-                      className={`h-1 rounded-full ${index <= step ? "bg-[#df2027]" : "bg-[#444]"}`}
-                    />
-                  ))}
-                </div>
-              </div>
-            ) : null}
-          </header>
-        </div>
-      ) : null}
-
       {screen !== "splash" ? (
-        <main className={`relative z-10 mx-auto w-full max-w-lg px-5 pb-36 pt-6 lg:max-w-2xl ${screen === "wizard" ? "step-enter" : "step-enter"}`} key={`${screen}-${step}`}>
+        <main
+          className={`relative z-10 mx-auto w-full min-w-0 max-w-lg overflow-x-hidden px-5 pt-6 lg:max-w-2xl ${screen === "wizard" ? "step-enter pb-64" : "step-enter pb-16"}`}
+          key={`${screen}-${step}`}
+        >
           {screen === "wizard" && step === 0 ? <StepCustomer lead={lead} errors={customerErrors} onChange={patchLead} onContinue={forward} /> : null}
           {screen === "wizard" && step === 1 ? <StepHome answers={answers} onChange={patch} /> : null}
           {screen === "wizard" && step === 2 ? <StepLoads answers={answers} onChange={patch} quote={quote} /> : null}
@@ -254,7 +269,7 @@ export default function App() {
       ) : null}
 
       {screen === "wizard" ? (
-        <footer className="no-print fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black via-black/85 to-transparent px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-8">
+        <footer className="no-print fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black via-black/85 to-transparent px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-10">
           <div className="mx-auto flex w-full max-w-lg items-center gap-2.5 lg:max-w-2xl">
             {step > 0 || returnToQuote ? (
               <button

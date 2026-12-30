@@ -44,15 +44,17 @@ export function Field({
   label,
   hint,
   error,
+  fieldId,
   children,
 }: {
   label: string
   hint?: string
   error?: string
+  fieldId?: string
   children: ReactNode
 }) {
   return (
-    <label className="glass block rounded-[18px] px-4 py-2.5">
+    <label id={fieldId} className="customer-field glass block rounded-[18px] px-4 py-2.5">
       <span className="block text-xs text-[#ddd]">{label}</span>
       {hint ? <span className="mt-0.5 block text-sm text-[#ddd]">{hint}</span> : null}
       <span className="mt-0.5 block">{children}</span>
