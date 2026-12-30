@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { ADDONS, GENERATORS } from "../lib/catalog.ts"
+import { ADDONS, RESIDENTIAL_KW, preferredCooling, resolveCatalogUnit } from "../lib/catalog.ts"
 import { compressImage } from "../lib/compress-image.ts"
 import { formatPriceRange, formatWholeDollars, roundToWholeDollars } from "../lib/range.ts"
 import { toCents } from "../lib/money.ts"
@@ -17,7 +17,7 @@ import {
   TRENCH_CHOICES,
 } from "../lib/options.ts"
 import { buildQuote, type Quote } from "../lib/quote.ts"
-import type { Answers, Cooling, Lead } from "../lib/types.ts"
+import type { Answers, Lead } from "../lib/types.ts"
 import { BreakerSketch, Field, Note, OptionButton, SectionTitle, controlClass } from "./ui.tsx"
 
 function set<K extends keyof Answers>(onChange: (patch: Partial<Answers>) => void, key: K, value: Answers[K]) {
@@ -240,7 +240,7 @@ export function StepHome({ answers, onChange }: { answers: Answers; onChange: (p
               </Note>
             ) : answers.serviceAmps === "100" ? (
               <Note>
-                A single 100A main is common in older homes. Standby units 14 kW and under can land on that service. Anything larger adds a 200A service upgrade so the transfer switch has a legal place to land.
+                A single 100A main is common in older homes. An 18 kW standby can land on that service. Anything larger adds a 200A service upgrade so the transfer switch has a legal place to land.
               </Note>
             ) : answers.serviceAmps === "unsure" ? (
               <Note>
@@ -350,7 +350,7 @@ function SizingCard({ quote }: { quote: Quote }) {
   return (
     <Note tone={sheds || kohler.dualAtsRequired ? "warn" : "good"}>
       <p className="font-semibold">
-        Kohler lands on {kohler.unitKw} kW {kohler.cooling === "liquid" ? "liquid-cooled" : "air-cooled"}. Generac lands on {generac.unitKw} kW {generac.cooling === "liquid" ? "liquid-cooled" : "air-cooled"}.
+        Kohler lands on {kohler.unitKw} kW {kohler.cooling === "liquid" ? "liquid-cooled" : "air-cooled"}. Generac lands on {generac.unitKw} kW {generac.cooling === "liquid" ? "liquid-cooled" : "air-cooled"}. Home sizes are 18, 20, 24, 26, and 48 kW.
       </p>
       <ul className="mt-2 space-y-1">
         {kohler.explanations.slice(0, 4).map((line) => (
@@ -510,10 +510,7 @@ function PhotoSlot({
 export function StepPackage({ answers, onChange, quote }: { answers: Answers; onChange: (patch: Partial<Answers>) => void; quote: Quote }) {
   const brand = answers.brand ?? "kohler"
   const recommended = brand === "generac" ? quote.generac : quote.kohler
-  const cooling: Cooling = answers.coolingOverride ?? recommended?.cooling ?? "air"
   const active = quote.active
-  const units = brand === "portable" ? [] : GENERATORS[brand][cooling]
-  const liquidSuggested = Boolean(quote.kohler?.liquidSuggested || quote.generac?.liquidSuggested)
 
   function chooseBrand(next: Answers["brand"]) {
     onChange({ brand: next, coolingOverride: null, kwOverride: null })
@@ -526,20 +523,20 @@ export function StepPackage({ answers, onChange, quote }: { answers: Answers; on
   return (
     <div>
       <SectionTitle eyebrow="Step 6 of 6" title="Pick a package">
-        Compare the recommended air-cooled installs. Liquid-cooled is there for larger homes, and a portable interlock is the budget path.
+        Compare the recommended home sizes: 18, 20, 24, 26, and 48 kW. A portable interlock is the budget path.
       </SectionTitle>
       <div className="space-y-6">
         <div className="grid gap-2">
           <OptionButton
             selected={brand === "kohler" && answers.brand !== "portable"}
-            title="Kohler air-cooled"
+            title="Kohler"
             detail={quote.kohler ? `${quote.kohler.unitKw} kW recommended` : ""}
             badge={formatPriceRange(kohlerPrice)}
             onClick={() => chooseBrand("kohler")}
           />
           <OptionButton
             selected={brand === "generac"}
-            title="Generac air-cooled"
+            title="Generac"
             detail={quote.generac ? `${quote.generac.unitKw} kW recommended` : ""}
             badge={formatPriceRange(generacPrice)}
             onClick={() => chooseBrand("generac")}
@@ -572,33 +569,27 @@ export function StepPackage({ answers, onChange, quote }: { answers: Answers; on
           </div>
         ) : (
           <>
-            <div className="grid gap-2">
-              <OptionButton
-                selected={cooling === "air"}
-                title="Air-cooled"
-                detail="Typical whole-home install"
-                onClick={() => onChange({ brand, coolingOverride: "air", kwOverride: null })}
-              />
-              <OptionButton
-                selected={cooling === "liquid"}
-                title="Liquid-cooled"
-                detail={liquidSuggested ? "Worth a look for this home" : "Quieter, longer runs"}
-                onClick={() => onChange({ brand, coolingOverride: "liquid", kwOverride: null })}
-              />
-            </div>
             <fieldset>
               <legend className="mb-2 text-sm font-semibold">Size</legend>
+              <p className="mb-2 text-sm text-[#ddd]">Choose any size. The recommended size is highlighted.</p>
               <div className="grid gap-2">
-                {units.map((unit) => (
-                  <OptionButton
-                    key={unit.kw}
-                    selected={active?.unitKw === unit.kw && active.cooling === cooling}
-                    title={`${unit.kw} kW`}
-                    detail={unit.kw === recommended?.unitKw && cooling === recommended.cooling ? "Recommended" : undefined}
-                    badge={formatWholeDollars(roundToWholeDollars(toCents(unit.price)))}
-                    onClick={() => onChange({ brand, coolingOverride: cooling, kwOverride: unit.kw })}
-                  />
-                ))}
+                {RESIDENTIAL_KW.map((kw) => {
+                  const resolved = resolveCatalogUnit(brand === "generac" ? "generac" : "kohler", kw)
+                  const cooling = preferredCooling(kw)
+                  const recommendedSize = kw === recommended?.unitKw
+                  const coolingLabel = cooling === "liquid" ? "Liquid-cooled" : "Air-cooled"
+                  return (
+                    <OptionButton
+                      key={kw}
+                      selected={active?.unitKw === kw}
+                      recommended={recommendedSize}
+                      title={`${kw} kW`}
+                      detail={recommendedSize ? `Recommended, ${coolingLabel.toLowerCase()}` : coolingLabel}
+                      badge={formatWholeDollars(roundToWholeDollars(toCents(resolved.unit.price)))}
+                      onClick={() => onChange({ brand, coolingOverride: cooling, kwOverride: kw })}
+                    />
+                  )
+                })}
               </div>
             </fieldset>
             <fieldset>

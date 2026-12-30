@@ -161,8 +161,8 @@ describe("Service Fusion bridge", () => {
     expect(estimate.postal_code).toBe("27513")
     expect(estimate.status).toBe("Pending Review")
     expect(estimate.source).toBe("Virtual Generator Quote Builder")
-    expect(estimate.services.find((service) => service.name.includes("14kW Kohler"))?.rate).toBe(15596)
-    expect(estimate.services.find((service) => service.name === "10% Generator Discount")?.rate).toBe(-1559.6)
+    expect(estimate.services.find((service) => service.name.includes("20kW Kohler"))?.rate).toBe(17150.99)
+    expect(estimate.services.find((service) => service.name === "10% Generator Discount")?.rate).toBe(-1715.1)
     expect(estimate.tech_notes).toContain("NEC 702.4")
     expect(estimate.tech_notes).not.toContain("base64")
     const forwarded = JSON.parse(webhook?.body ?? "{}") as { photos: Array<{ dataUrl: string }>; smsSummary: string }

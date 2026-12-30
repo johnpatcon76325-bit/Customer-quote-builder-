@@ -29,6 +29,7 @@ export interface TakeoffSheet {
   atsAmps: number | null
   atsCount: number
   atsLabel: string
+  generatorBreakerAmps: number | null
   panelDistanceFt: number
   panelDistanceLabel: string
   siteSummary: string[]
@@ -74,6 +75,19 @@ export function atsPlan(answers: Answers, quote: Quote): { amps: number | null; 
     return { amps: 100, count: 1, label: "100A automatic transfer switch" }
   }
   return { amps: 200, count: 1, label: "200A automatic transfer switch" }
+}
+
+/** default, confirm with Jack: generator output breaker and conductors by kW at 240V. */
+export function generatorGear(kw: number | null): {
+  breakerAmps: number
+  hot: string
+  ground: string
+} {
+  if (kw == null) return { breakerAmps: 100, hot: "3 AWG Cu", ground: "8 AWG Cu" }
+  if (kw <= 18) return { breakerAmps: 80, hot: "4 AWG Cu", ground: "8 AWG Cu" }
+  if (kw <= 24) return { breakerAmps: 100, hot: "3 AWG Cu", ground: "8 AWG Cu" }
+  if (kw <= 26) return { breakerAmps: 125, hot: "1 AWG Cu", ground: "6 AWG Cu" }
+  return { breakerAmps: 200, hot: "3/0 AWG Cu", ground: "4 AWG Cu" }
 }
 
 /** default, confirm with Jack: copper THHN/THWN feeder by ATS ampacity. */
@@ -130,7 +144,41 @@ export function buildTakeoff(answers: Answers, quote: Quote): TakeoffSheet {
     )
   } else {
     const unitName = quote.active?.unitName ?? "Standby generator"
+    const gear = generatorGear(quote.active?.unitKw ?? null)
     lines.push(line("generator", "Equipment", unitName, 1, "ea", generatorLabel(answers, quote), "One generator matching the selected package"))
+    lines.push(
+      line(
+        "gen-breaker",
+        "Equipment",
+        `${gear.breakerAmps}A generator output breaker`,
+        1,
+        "ea",
+        `${quote.active?.unitKw ?? "Selected"} kW at 240V.`,
+        "Breaker sized to the recommended or selected generator",
+      ),
+    )
+    lines.push(
+      line(
+        "gen-wire-hot",
+        "Wire",
+        `${gear.hot} generator output conductors`,
+        (distanceFt + slackFt) * 3,
+        "ft",
+        "Two hots and a neutral from the generator to the ATS.",
+        "Generator output wire follows the selected kW, run plus 10 ft slack",
+      ),
+    )
+    lines.push(
+      line(
+        "gen-wire-ground",
+        "Wire",
+        `${gear.ground} generator equipment ground`,
+        distanceFt + slackFt,
+        "ft",
+        "Equipment ground from the generator to the ATS.",
+        "Generator ground follows the selected kW, run plus 10 ft slack",
+      ),
+    )
 
     if (ats.count > 0 && ats.amps) {
       const atsName =
@@ -340,6 +388,7 @@ export function buildTakeoff(answers: Answers, quote: Quote): TakeoffSheet {
     atsAmps: ats.amps,
     atsCount: ats.count,
     atsLabel: ats.label,
+    generatorBreakerAmps: quote.portable ? null : generatorGear(quote.active?.unitKw ?? null).breakerAmps,
     panelDistanceFt: distanceFt,
     panelDistanceLabel: distanceLabel,
     siteSummary,

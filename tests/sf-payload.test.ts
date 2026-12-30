@@ -58,10 +58,10 @@ describe("Service Fusion payload builder", () => {
     expect(estimate.note_to_customer).toContain("Virtual Estimate — Subject to 2-Minute Photo Verification")
     expect(estimate.note_to_customer).toContain("NC Electrical License #34860")
 
-    const packageLine = estimate.services.find((service) => service.service.startsWith("14kW Kohler"))
+    const packageLine = estimate.services.find((service) => service.service.startsWith("20kW Kohler"))
     expect(packageLine).toMatchObject({
-      service: "14kW Kohler Air Cooled Turnkey Install (100A/200A)",
-      rate: 15596,
+      service: "20kW Kohler Air Cooled Turnkey Install",
+      rate: 17150.99,
       multiplier: 1,
       tax: "NON",
     })
@@ -71,7 +71,7 @@ describe("Service Fusion payload builder", () => {
     expect(estimate.services.find((service) => service.name === "Lifetime Craftsmanship Warranty (Labor)")?.rate).toBe(0)
     expect(estimate.services.find((service) => service.name === "Permits")?.rate).toBe(0)
     expect(estimate.services.find((service) => service.name === "10% Generator Discount")).toMatchObject({
-      rate: -1559.6,
+      rate: -1715.1,
       multiplier: 1,
       tax: "NON",
     })
@@ -105,7 +105,7 @@ describe("Service Fusion payload builder", () => {
       {
         name: "10% Generator Discount",
         other_charge: "10% Generator Discount",
-        rate: 1559.6,
+        rate: 1715.1,
         is_percentage: false,
       },
     ])

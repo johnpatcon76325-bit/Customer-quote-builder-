@@ -4,6 +4,7 @@ import {
   atsPlan,
   buildTakeoff,
   feederGauge,
+  generatorGear,
   panelDistanceFeet,
   reconcileTakeoffChecks,
   remainingPullList,
@@ -57,13 +58,39 @@ describe("tech takeoff quantities", () => {
   it("sizes a 100A service without an upgrade to 100A gear", () => {
     const answers = answered({ brand: "kohler", serviceAmps: "100", sqft: "under_2000", acCount: 1 })
     const quote = buildQuote(answers)
-    expect(quote.active?.unitKw).toBeLessThanOrEqual(14)
+    expect(quote.active?.unitKw).toBe(18)
     expect(atsPlan(answers, quote).amps).toBe(100)
+    expect(generatorGear(18)).toEqual({ breakerAmps: 80, hot: "4 AWG Cu", ground: "8 AWG Cu" })
     expect(feederGauge(100, false, 50)).toEqual({ hot: "3 AWG Cu", ground: "8 AWG Cu" })
     const sheet = buildTakeoff(answers, quote)
     expect(sheet.lines.find((entry) => entry.id === "wire-hot")?.name).toContain("3 AWG Cu")
     expect(sheet.lines.find((entry) => entry.id === "flex")?.name).toContain("1-1/2")
     expect(sheet.lines.find((entry) => entry.id === "ats")?.name).toBe("Kohler 100A automatic transfer switch")
+    expect(sheet.generatorBreakerAmps).toBe(80)
+    expect(sheet.lines.find((entry) => entry.id === "gen-breaker")?.name).toBe("80A generator output breaker")
+  })
+
+  it("sizes the generator breaker and output wire from the selected kW", () => {
+    const twenty = answered({ brand: "kohler", sqft: "2000_3000", electricalRun: "le_15" })
+    const twentySheet = buildTakeoff(twenty, buildQuote(twenty))
+    expect(twentySheet.generatorKw).toBe(20)
+    expect(twentySheet.generatorBreakerAmps).toBe(100)
+    expect(twentySheet.lines.find((entry) => entry.id === "gen-wire-hot")?.name).toContain("3 AWG Cu")
+
+    const fortyEight = answered({
+      brand: "kohler",
+      sqft: "4500_plus",
+      electricFurnace: true,
+      electricWaterHeater: true,
+      electricalRun: "le_15",
+    })
+    const largeSheet = buildTakeoff(fortyEight, buildQuote(fortyEight))
+    expect(largeSheet.generatorKw).toBe(48)
+    expect(largeSheet.atsAmps).toBe(200)
+    expect(largeSheet.generatorBreakerAmps).toBe(200)
+    expect(largeSheet.lines.find((entry) => entry.id === "gen-breaker")?.name).toBe("200A generator output breaker")
+    expect(largeSheet.lines.find((entry) => entry.id === "gen-wire-hot")?.name).toContain("3/0 AWG Cu")
+    expect(generatorGear(26)).toEqual({ breakerAmps: 125, hot: "1 AWG Cu", ground: "6 AWG Cu" })
   })
 
   it("names a 100A Generac transfer switch from the planned amperage", () => {

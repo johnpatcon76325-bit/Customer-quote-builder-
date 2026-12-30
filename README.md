@@ -33,11 +33,13 @@ Numbers and line-item names come from `data/turn2-generator-pricing.json` (Servi
 - Gas includes 15 ft. Extra footage is **$150 per started 10 ft**, priced at the top of the range. 36–50 ft is four sections ($600). Over 50 ft includes those four sections and is flagged for a photo check.
 - Trenching is $375 (1–25 ft) or $600 (over 25 ft). A 2 lb meter prep is $325. A custom pad is $1,000.
 - 400A service (two 200A disconnects) adds a second ATS: Kohler `Additional 200A Kohler ATS (Required for 400A Service, w/ SAK)` at $1,350, or Generac `Additional Transfer Switch (Generic/Generac)` at $1,180.
-- A 100A service adds `200A Service Upgrade for ATS` at $1,500 when the chosen standby is larger than 14 kW.
+- A 100A service adds `200A Service Upgrade for ATS` at $1,500 when the chosen standby is larger than 18 kW.
 - Card payments show a **4%** fee. It is not added to the estimate total.
 - Catalog costs are kept in the JSON for reference and are **not** written onto the estimate. A few liquid-cooled cost fields in the extract are incomplete.
 
-NEC 702.4 sizing lives in `src/lib/sizing.ts`. Square footage sets a base that already includes one HVAC system. Extra appliances stack on top. Air-cooled is used when the essential load fits that brand's largest air-cooled unit. Otherwise the recommendation is liquid-cooled. Loads that do not fit are shed with Kohler PSP SAC-60 modules or Generac 50A/100A SMMs. Three or more air conditioners are always shed down to one running unit on air-cooled sets.
+NEC 702.4 sizing lives in `src/lib/sizing.ts`. Square footage sets a base that already includes one HVAC system. Extra appliances stack on top. The recommendation is the smallest home size Turn 2 quotes (18, 20, 24, or 26 kW) that covers that load. If the full load is over 26 kW but the essential load still fits, the recommendation stays 26 kW and discretionary loads are shed. 48 kW is recommended only when the essential load is above 26 kW. The Package step lets the customer choose any of 18, 20, 24, 26, or 48 kW. Loads that do not fit are shed with Kohler PSP SAC-60 modules or Generac 50A/100A SMMs. Three or more air conditioners are always shed down to one running unit on air-cooled sets.
+
+Catalog prices stay on the Service Fusion extract. Generac has an 18 kW line at $14,000. Kohler has no 18 kW line, so an 18 kW Kohler quote uses the existing 20 kW Kohler catalog price. Kohler 24 kW exists only as liquid-cooled, so a home 24 kW Kohler quote uses the 26 kW air-cooled catalog price. Generac has no 20 kW or 48 kW line, so those quotes use the nearest existing Generac catalog prices (22 kW and 45 kW). No new prices are invented.
 
 ## Service Fusion bridge
 
