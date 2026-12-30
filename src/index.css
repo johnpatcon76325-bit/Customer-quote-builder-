@@ -98,9 +98,16 @@ button {
   }
 }
 
-.customer-field {
+.customer-field,
+.wizard-clearance button,
+.wizard-clearance label,
+.wizard-clearance input {
   scroll-margin-top: 5.5rem;
-  scroll-margin-bottom: 12rem;
+  scroll-margin-bottom: calc(9.5rem + env(safe-area-inset-bottom));
+}
+
+.wizard-clearance {
+  padding-bottom: calc(10.5rem + env(safe-area-inset-bottom));
 }
 
 @media (prefers-reduced-motion: reduce) {

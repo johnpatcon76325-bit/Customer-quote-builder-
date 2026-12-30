@@ -22,7 +22,7 @@ export function OptionButton({
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className={`glass flex w-full min-h-14 items-start gap-3 rounded-[22px] px-4 py-3 text-left ${selected ? "selected-glow" : ""} ${
+      className={`glass flex w-full min-h-14 scroll-mb-40 items-start gap-3 rounded-[22px] px-4 py-3 text-left ${selected ? "selected-glow" : ""} ${
         recommended && !selected ? "border-[#ff454b] shadow-[0_0_0_1px_rgba(237,28,36,0.35)]" : ""
       }`}
     >

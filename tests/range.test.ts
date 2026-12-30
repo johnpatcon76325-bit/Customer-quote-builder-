@@ -24,6 +24,16 @@ describe("customer price range", () => {
     expect(formatPriceRange(1_536_000)).toBe("$13,360 – $17,360")
   })
 
+  it("shows a package size as the same ±$2,000 range as the quote summary", () => {
+    const quote = buildQuote(answered({ sqft: "2000_3000", brand: "kohler", kwOverride: 20 }))
+    expect(formatPriceRange(quote.totalCents)).toMatch(/^\$[\d,]+ – \$[\d,]+$/)
+    expect(formatPriceRange(quote.totalCents)).not.toBe("$17,151")
+    const generac = buildQuote(answered({ sqft: "2000_3000", brand: "generac", kwOverride: 20 }))
+    expect(generac.active?.unitKw).toBe(20)
+    expect(generac.active?.catalogKw).toBe(22)
+    expect(generac.lines.find((entry) => entry.id === "package")?.name).toBe("22kW Generac Air Cooled Turnkey Install")
+  })
+
   it("floors a low end that would go negative, including the $1,161 portable case", () => {
     const range = priceRangeFromCents(116_100)
     expect(range.estimateDollars).toBe(1161)
