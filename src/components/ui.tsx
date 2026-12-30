@@ -6,6 +6,7 @@ export function OptionButton({
   title,
   detail,
   badge,
+  recommended = false,
   children,
 }: {
   selected: boolean
@@ -13,6 +14,7 @@ export function OptionButton({
   title: string
   detail?: string
   badge?: string
+  recommended?: boolean
   children?: ReactNode
 }) {
   return (
@@ -20,7 +22,9 @@ export function OptionButton({
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className={`glass flex w-full min-h-14 items-start gap-3 rounded-[22px] px-4 py-3 text-left ${selected ? "selected-glow" : ""}`}
+      className={`glass flex w-full min-h-14 scroll-mb-40 items-start gap-3 rounded-[22px] px-4 py-3 text-left ${selected ? "selected-glow" : ""} ${
+        recommended && !selected ? "recommended-glow" : ""
+      }`}
     >
       <span
         className={`mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border text-sm ${

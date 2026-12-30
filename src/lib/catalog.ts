@@ -102,6 +102,87 @@ export const ADDONS = {
   tax: { name: "NC Sales/Service Tax (7.5%)", price: 0 },
 } as const satisfies Record<string, NamedPrice>
 
+/** Home sizes Turn 2 quotes. 48 kW stays available when the load truly needs it. */
+export const RESIDENTIAL_KW = [18, 20, 24, 26, 48] as const
+export type ResidentialKw = (typeof RESIDENTIAL_KW)[number]
+
+/** Largest air-cooled size used for ordinary homes. Above this essential load, recommend 48 kW. */
+export const HOME_AIR_MAX_KW = 26
+
+export interface ResolvedCatalogUnit {
+  unit: CatalogUnit
+  cooling: Cooling
+  exact: boolean
+  note: string | null
+}
+
+export function isResidentialKw(kw: number): kw is ResidentialKw {
+  return (RESIDENTIAL_KW as readonly number[]).includes(kw)
+}
+
+export function preferredCooling(kw: number): Cooling {
+  return kw >= 48 ? "liquid" : "air"
+}
+
+export function nearestResidentialKw(kw: number): ResidentialKw {
+  let best: ResidentialKw = RESIDENTIAL_KW[0]
+  let bestDistance = Math.abs(best - kw)
+  for (const candidate of RESIDENTIAL_KW) {
+    const distance = Math.abs(candidate - kw)
+    if (distance < bestDistance || (distance === bestDistance && candidate > best)) {
+      best = candidate
+      bestDistance = distance
+    }
+  }
+  return best
+}
+
+export function smallestResidentialKw(needed: number): ResidentialKw {
+  return RESIDENTIAL_KW.find((kw) => kw >= needed) ?? 48
+}
+
+function brandUnits(brand: Exclude<BrandChoice, "portable">): CatalogUnit[] {
+  return [...GENERATORS[brand].air, ...GENERATORS[brand].liquid]
+}
+
+function nearestCatalogUnit(units: readonly CatalogUnit[], kw: number): CatalogUnit {
+  const last = units[units.length - 1]
+  if (!last) throw new Error("Generator catalog is empty")
+  return [...units].sort((a, b) => {
+    const distance = Math.abs(a.kw - kw) - Math.abs(b.kw - kw)
+    if (distance !== 0) return distance
+    return b.kw - a.kw
+  })[0] ?? last
+}
+
+/**
+ * Price a residential size from the Service Fusion catalog.
+ * Exact kW matches win. If that brand has no line for the size, use the
+ * nearest existing catalog unit and keep that unit's real price. Never invent a price.
+ *
+ * Known gaps:
+ * - Kohler has no 18 kW line. Nearest air-cooled catalog unit is 20 kW.
+ * - Kohler 24 kW exists only as liquid-cooled. Home 24 kW quotes use the 26 kW air-cooled line.
+ * - Generac has no 20 kW line. Nearest air-cooled catalog unit is 22 kW.
+ * - Generac has no 48 kW line. Nearest liquid-cooled catalog unit is 45 kW.
+ */
+export function resolveCatalogUnit(brand: Exclude<BrandChoice, "portable">, kw: number): ResolvedCatalogUnit {
+  const cooling = preferredCooling(kw)
+  const preferred = GENERATORS[brand][cooling]
+  const exactPreferred = preferred.find((unit) => unit.kw === kw)
+  if (exactPreferred) {
+    return { unit: exactPreferred, cooling, exact: true, note: null }
+  }
+  const pool = preferred.length > 0 ? preferred : brandUnits(brand)
+  const unit = nearestCatalogUnit(pool, kw)
+  return {
+    unit,
+    cooling,
+    exact: false,
+    note: `${kw} kW has no ${brand === "kohler" ? "Kohler" : "Generac"} catalog price. This quote uses the ${unit.name} catalog line at the existing price.`,
+  }
+}
+
 export function airMaxKw(brand: Exclude<BrandChoice, "portable">): number {
   const units = GENERATORS[brand].air
   return units[units.length - 1]?.kw ?? 0

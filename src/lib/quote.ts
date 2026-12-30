@@ -1,7 +1,6 @@
 import {
   ADDONS,
   DISCOUNT_NAME,
-  GENERATORS,
   PORTABLE_TAX_DENOMINATOR,
   PORTABLE_TAX_NUMERATOR,
   RALEIGH_PERMIT_FEE,
@@ -220,11 +219,12 @@ export function buildQuote(answers: Answers): Quote {
   } else if (active) {
     const detail = [
       active.electricalOnly ? "Catalog price is electrical only. Gas and site work are itemized below." : "",
-      answers.serviceAmps === "100" && active.unitKw <= 14 ? "Priced for a 100A or 200A service." : "",
+      answers.serviceAmps === "100" && active.unitKw <= 18 ? "Priced for a 100A or 200A service." : "",
     ]
       .filter(Boolean)
       .join(" ")
-    lines.push(line("package", "package", active.unitName, unitPrice(active.brand, active.cooling, active.unitKw), 1, detail || undefined))
+    const packageDetail = [detail, active.catalogNote].filter(Boolean).join(" ")
+    lines.push(line("package", "package", active.unitName, active.catalogPrice, 1, packageDetail || undefined))
     if (active.dualAtsRequired) {
       const ats = active.brand === "kohler" ? ADDONS.kohlerAts : ADDONS.generacAts
       lines.push(
@@ -246,7 +246,7 @@ export function buildQuote(answers: Answers): Quote {
           ADDONS.serviceUpgrade200.name,
           ADDONS.serviceUpgrade200.price,
           1,
-          "Brings a 100A service up so a standby larger than 14 kW can land a 200A transfer switch.",
+          "Brings a 100A service up so a standby larger than 18 kW can land a 200A transfer switch.",
         ),
       )
     }
@@ -438,12 +438,6 @@ export function buildQuote(answers: Answers): Quote {
     warnings: unique(warnings),
     gasNeedsReview,
   }
-}
-
-function unitPrice(brand: "kohler" | "generac", cooling: "air" | "liquid", kw: number): number {
-  const found = GENERATORS[brand][cooling].find((unit) => unit.kw === kw)
-  if (!found) throw new Error(`Missing ${brand} ${cooling} ${kw} kW`)
-  return found.price
 }
 
 function unique(values: string[]): string[] {

@@ -241,7 +241,7 @@ export default function App() {
 
       {screen !== "splash" ? (
         <main
-          className={`relative z-10 mx-auto w-full min-w-0 max-w-lg overflow-x-hidden px-5 pt-6 lg:max-w-2xl ${screen === "wizard" ? "step-enter pb-64" : "step-enter pb-16"}`}
+          className={`relative z-10 mx-auto w-full min-w-0 max-w-lg overflow-x-hidden px-5 pt-6 lg:max-w-2xl ${screen === "wizard" ? "step-enter wizard-clearance" : "step-enter pb-16"}`}
           key={`${screen}-${step}`}
         >
           {screen === "wizard" && step === 0 ? <StepCustomer lead={lead} errors={customerErrors} onChange={patchLead} onContinue={forward} /> : null}
@@ -315,8 +315,8 @@ export default function App() {
       ) : null}
 
       {screen === "wizard" ? (
-        <footer className="no-print fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black via-black/85 to-transparent px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-10">
-          <div className="mx-auto flex w-full max-w-lg items-center gap-2.5 lg:max-w-2xl">
+        <footer className="no-print pointer-events-none fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black via-black/90 to-transparent px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-8">
+          <div className="pointer-events-auto mx-auto flex w-full max-w-lg items-center gap-2.5 lg:max-w-2xl">
             {step > 0 || returnToQuote ? (
               <button
                 type="button"
@@ -343,7 +343,7 @@ export default function App() {
               <span aria-hidden="true">→</span>
             </button>
           </div>
-          {hint ? <p className="mx-auto mt-2 max-w-lg text-center text-sm font-medium text-[#ff8a8e]">{hint}</p> : null}
+          {hint ? <p className="pointer-events-auto mx-auto mt-2 max-w-lg text-center text-sm font-medium text-[#ff8a8e]">{hint}</p> : null}
           {answers.sqft ? <p className="sr-only">Current range {formatPriceRange(quote.totalCents)}</p> : null}
         </footer>
       ) : null}

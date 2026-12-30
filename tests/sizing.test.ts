@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest"
-import { ADDONS } from "../src/lib/catalog.ts"
+import { ADDONS, RESIDENTIAL_KW, resolveCatalogUnit } from "../src/lib/catalog.ts"
+import { toCents } from "../src/lib/money.ts"
 import { buildQuote } from "../src/lib/quote.ts"
 import { planStandby } from "../src/lib/sizing.ts"
 import { answered } from "./helpers.ts"
 
 describe("NEC 702.4 sizing and load shed", () => {
-  it("sizes a small gas home to 14 kW with no load shed", () => {
+  it("sizes a small gas home to 18 kW with no load shed", () => {
     const plan = planStandby(answered(), "kohler")
     expect(plan).toMatchObject({
-      unitKw: 14,
-      unitName: "14kW Kohler Air Cooled Turnkey Install (100A/200A)",
+      unitKw: 18,
       cooling: "air",
       baseKw: 14,
       fullLoadKw: 14,
@@ -18,15 +18,25 @@ describe("NEC 702.4 sizing and load shed", () => {
       sheds: [],
     })
     expect(plan?.explanations.join(" ")).toContain("NEC 702.4")
+    expect(planStandby(answered(), "generac")).toMatchObject({
+      unitKw: 18,
+      unitName: "18kW Generac Air Cooled Turnkey Install",
+      catalogPrice: 14000,
+    })
   })
 
-  it("steps a 2,000–3,000 sq ft home to the 20 kW Kohler and the 22 kW Generac", () => {
+  it("steps a 2,000–3,000 sq ft home to 20 kW", () => {
     const answers = answered({ sqft: "2000_3000" })
     expect(planStandby(answers, "kohler")?.unitKw).toBe(20)
-    expect(planStandby(answers, "generac")).toMatchObject({
-      unitKw: 22,
-      unitName: "22kW Generac Air Cooled Turnkey Install",
-    })
+    expect(planStandby(answers, "generac")?.unitKw).toBe(20)
+  })
+
+  it("lands typical homes on 20, 24, or 26 kW", () => {
+    expect(planStandby(answered({ sqft: "2000_3000", electricRange: true }), "kohler")?.unitKw).toBe(26)
+    expect(planStandby(answered({ sqft: "2000_3000", electricWaterHeater: true }), "kohler")?.unitKw).toBe(26)
+    expect(planStandby(answered({ sqft: "3000_4500" }), "kohler")?.unitKw).toBe(24)
+    expect(planStandby(answered({ sqft: "2000_3000", electricRange: true, electricDryer: true }), "generac")?.unitKw).toBe(26)
+    expect(planStandby(answered({ sqft: "2000_3000", electricRange: true }), "kohler")?.unitKw).not.toBe(48)
   })
 
   it("sheds the EV and keeps the hot tub when a 26 kW air-cooled unit is full", () => {
@@ -53,7 +63,7 @@ describe("NEC 702.4 sizing and load shed", () => {
 
   it("requires a load-shed module per extra A/C when there are 3 or more, even if the kilowatts fit", () => {
     const kohler = planStandby(answered({ acCount: 3 }), "kohler")
-    expect(kohler).toMatchObject({ unitKw: 14, fullLoadKw: 24, managedKw: 14, loadShedRequired: true })
+    expect(kohler).toMatchObject({ unitKw: 18, fullLoadKw: 24, managedKw: 14, loadShedRequired: true })
     expect(kohler?.sheds).toHaveLength(2)
     expect(kohler?.explanations.join(" ")).toContain("Three or more")
 
@@ -66,36 +76,43 @@ describe("NEC 702.4 sizing and load shed", () => {
     })
   })
 
-  it("moves to liquid-cooled when essential load exceeds that brand's air-cooled ceiling", () => {
-    const answers = answered({ sqft: "3000_4500", electricWaterHeater: true })
-    const kohler = planStandby(answers, "kohler")
-    const generac = planStandby(answers, "generac")
+  it("recommends 48 kW only when the essential load is above 26 kW", () => {
+    const large = answered({ sqft: "4500_plus", electricFurnace: true, electricWaterHeater: true, electricRange: true })
+    const kohler = planStandby(large, "kohler")
+    const generac = planStandby(large, "generac")
     expect(kohler).toMatchObject({
+      essentialKw: 45.5,
+      liquidRequired: true,
+      cooling: "liquid",
+      unitKw: 48,
+      unitName: "48kW Kohler Liquid Cooled Turnkey Install",
+      catalogPrice: 36720,
+    })
+    expect(generac).toMatchObject({
+      liquidRequired: true,
+      cooling: "liquid",
+      unitKw: 48,
+    })
+
+    const barelyOver = planStandby(answered({ sqft: "3000_4500", electricWaterHeater: true }), "kohler")
+    expect(barelyOver).toMatchObject({
       essentialKw: 26.5,
       liquidRequired: true,
       cooling: "liquid",
-      unitKw: 30,
-      unitName: "30kW Kohler Liquid Cooled (Electrical Only)",
-      electricalOnly: true,
-    })
-    expect(generac).toMatchObject({
-      liquidRequired: false,
-      cooling: "air",
-      unitKw: 28,
-      unitName: "28kW Generac Air Cooled Turnkey Install",
+      unitKw: 48,
     })
   })
 
-  it("uses liquid-cooled for electric heat and sheds heat if a smaller air-cooled unit is forced", () => {
+  it("uses 48 kW for electric heat that will not fit a 26 kW unit, and sheds heat if a smaller size is forced", () => {
     const answers = answered({ electricFurnace: true })
     expect(planStandby(answers, "kohler")).toMatchObject({
       essentialKw: 29,
       cooling: "liquid",
-      unitKw: 30,
+      unitKw: 48,
       heatNotCovered: false,
       sheds: [],
     })
-    expect(planStandby(answers, "generac")?.unitKw).toBe(38)
+    expect(planStandby(answers, "generac")?.unitKw).toBe(48)
 
     const forced = planStandby(answers, "kohler", { cooling: "air", kw: 26 })
     expect(forced?.heatNotCovered).toBe(true)
@@ -103,6 +120,48 @@ describe("NEC 702.4 sizing and load shed", () => {
     const quote = buildQuote(answered({ electricFurnace: true, coolingOverride: "air", kwOverride: 26 }))
     expect(quote.lines.find((entry) => entry.id === "load-shed-kohler")?.quantity).toBe(1)
     expect(quote.warnings.join(" ")).toContain("Electric heat")
+  })
+
+  it("lets the customer select every home size and prices it from the catalog", () => {
+    for (const brand of ["kohler", "generac"] as const) {
+      for (const kw of RESIDENTIAL_KW) {
+        const quote = buildQuote(answered({ sqft: "2000_3000", brand, kwOverride: kw }))
+        const resolved = resolveCatalogUnit(brand, kw)
+        expect(quote.active?.unitKw).toBe(kw)
+        expect(quote.lines.find((entry) => entry.id === "package")).toMatchObject({
+          name: resolved.unit.name,
+          amountCents: toCents(resolved.unit.price),
+        })
+      }
+    }
+  })
+
+  it("uses existing catalog prices when a brand has no line for that size", () => {
+    expect(resolveCatalogUnit("generac", 18)).toMatchObject({
+      exact: true,
+      unit: { kw: 18, price: 14000, name: "18kW Generac Air Cooled Turnkey Install" },
+    })
+    expect(resolveCatalogUnit("kohler", 18)).toMatchObject({
+      exact: false,
+      unit: { kw: 20, price: 17150.99 },
+    })
+    expect(resolveCatalogUnit("kohler", 18).note).toContain("no Kohler catalog price")
+    expect(resolveCatalogUnit("kohler", 24)).toMatchObject({
+      exact: false,
+      unit: { kw: 26, price: 17250 },
+    })
+    expect(resolveCatalogUnit("generac", 20)).toMatchObject({
+      exact: false,
+      unit: { kw: 22, price: 15400 },
+    })
+    expect(resolveCatalogUnit("generac", 48)).toMatchObject({
+      exact: false,
+      unit: { kw: 45, price: 24300 },
+    })
+    expect(resolveCatalogUnit("kohler", 48)).toMatchObject({
+      exact: true,
+      unit: { kw: 48, price: 36720 },
+    })
   })
 })
 
@@ -168,8 +227,9 @@ describe("400A dual ATS and 100A service upgrade", () => {
     expect(portable.warnings.join(" ")).toContain("does not feed both")
   })
 
-  it("adds a 200A service upgrade only when a 100A home needs more than 14 kW", () => {
+  it("adds a 200A service upgrade only when a 100A home needs more than 18 kW", () => {
     const small = buildQuote(answered({ serviceAmps: "100" }))
+    expect(small.active?.unitKw).toBe(18)
     expect(small.active?.serviceUpgradeRequired).toBe(false)
     expect(small.lines.find((entry) => entry.id === "service-upgrade")).toBeUndefined()
 
@@ -179,8 +239,8 @@ describe("400A dual ATS and 100A service upgrade", () => {
       amountCents: 150_000,
     })
 
-    const pickedSmall = buildQuote(answered({ sqft: "2000_3000", serviceAmps: "100", kwOverride: 14 }))
-    expect(pickedSmall.active?.unitKw).toBe(14)
+    const pickedSmall = buildQuote(answered({ sqft: "2000_3000", serviceAmps: "100", kwOverride: 18 }))
+    expect(pickedSmall.active?.unitKw).toBe(18)
     expect(pickedSmall.lines.find((entry) => entry.id === "service-upgrade")).toBeUndefined()
   })
 })

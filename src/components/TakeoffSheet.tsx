@@ -88,6 +88,10 @@ export function TakeoffSheet({
         <dl className="mt-3 space-y-2 text-sm">
           <InputRow label="Generator size" value={sheet.generatorKw ? `${sheet.generatorKw} kW · ${sheet.generatorLabel}` : sheet.generatorLabel} />
           <InputRow label="ATS amperage" value={sheet.atsLabel} />
+          <InputRow
+            label="Generator breaker"
+            value={sheet.generatorBreakerAmps ? `${sheet.generatorBreakerAmps}A` : "Not used on a portable interlock"}
+          />
           <InputRow label="Distance from panel" value={`${sheet.panelDistanceLabel} · ${sheet.panelDistanceFt} ft`} />
         </dl>
         <ul className="mt-3 space-y-1 text-sm text-[#ddd]">

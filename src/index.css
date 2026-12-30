@@ -85,6 +85,14 @@ button {
     0 0 32px rgba(237, 28, 36, 0.38);
 }
 
+.recommended-glow {
+  border-color: #ff454b;
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.24),
+    0 0 0 1px rgba(237, 28, 36, 0.45),
+    0 0 24px rgba(237, 28, 36, 0.28);
+}
+
 .step-enter {
   animation: step-enter 0.38s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
@@ -98,9 +106,16 @@ button {
   }
 }
 
-.customer-field {
+.customer-field,
+.wizard-clearance button,
+.wizard-clearance label,
+.wizard-clearance input {
   scroll-margin-top: 5.5rem;
-  scroll-margin-bottom: 12rem;
+  scroll-margin-bottom: calc(9.5rem + env(safe-area-inset-bottom));
+}
+
+.wizard-clearance {
+  padding-bottom: calc(10.5rem + env(safe-area-inset-bottom));
 }
 
 @media (prefers-reduced-motion: reduce) {

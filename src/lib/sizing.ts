@@ -1,21 +1,32 @@
-import { airMaxKw, smallestUnit, unitsFor } from "./catalog.ts"
+import {
+  HOME_AIR_MAX_KW,
+  nearestResidentialKw,
+  preferredCooling,
+  resolveCatalogUnit,
+  smallestResidentialKw,
+} from "./catalog.ts"
 import type { AcCount, Answers, Cooling, SqftBand } from "./types.ts"
 
 /**
  * Field sizing for NEC 702.4 optional standby.
  *
  * Square footage sets a base that already covers the house and one HVAC system.
- * Extra appliances are added on top. If the full load fits an air-cooled unit,
- * no load shed is required. If it does not, discretionary loads are shed
- * (EV, hot tub, extra air conditioners, range, dryer) until the running load
- * fits. Electric heat and water heat are kept unless the unit cannot hold them.
+ * Extra appliances are added on top. The recommendation is the smallest home
+ * size Turn 2 sells (18, 20, 24, or 26 kW) that covers that calculated load.
+ * If the full load is over 26 kW but the essential load still fits 26 kW,
+ * recommend 26 kW and shed discretionary loads. 48 kW is recommended only when
+ * the essential load (house, one HVAC system, water heater, electric furnace)
+ * is above 26 kW.
+ *
+ * If the full load fits the chosen unit, no load shed is required. If it does
+ * not, discretionary loads are shed (EV, hot tub, extra air conditioners,
+ * range, dryer) until the running load fits. Electric heat and water heat are
+ * kept unless the unit cannot hold them.
  *
  * Three or more A/C or heat pump units are always shed down to one running
  * unit on air-cooled generators, because those compressors cannot start together.
  *
- * Liquid-cooled is the recommendation only when the essential load (house, one
- * HVAC system, water heater, electric furnace) is above that brand's largest
- * air-cooled unit. Large homes can still choose liquid-cooled on the last step.
+ * The Package step still lets the customer choose 18, 20, 24, 26, or 48 kW.
  */
 export const SQFT_BASE_KW: Record<SqftBand, number> = {
   under_2000: 14,
@@ -58,6 +69,9 @@ export interface BrandPlan {
   cooling: Cooling
   unitKw: number
   unitName: string
+  catalogKw: number
+  catalogPrice: number
+  catalogNote: string | null
   electricalOnly: boolean
   baseKw: number
   essentialKw: number
@@ -208,6 +222,16 @@ function fitLoads(unitKw: number, baseKw: number, loads: HomeLoad[], forced: Hom
   return { kept, shed, managedKw, undersized }
 }
 
+function recommendResidentialKw(home: HomeAnalysis): number {
+  if (home.essentialKw > HOME_AIR_MAX_KW) return 48
+  const forcedIds = new Set(home.loads.filter((load) => load.forceShedOnAir).map((load) => load.id))
+  const wanted = roundKw(
+    home.baseKw + home.loads.filter((load) => !forcedIds.has(load.id)).reduce((sum, load) => sum + load.kw, 0),
+  )
+  if (wanted <= HOME_AIR_MAX_KW) return smallestResidentialKw(wanted)
+  return HOME_AIR_MAX_KW
+}
+
 function shedReason(load: HomeLoad, cooling: Cooling): string {
   if (load.forceShedOnAir && cooling === "air") {
     return "Three or more air conditioners should not start together on an air-cooled generator."
@@ -225,22 +249,14 @@ export function planStandby(
 ): BrandPlan | null {
   const home = analyzeHome(answers)
   if (!home) return null
-  const airMax = airMaxKw(brand)
-  const liquidRequired = home.essentialKw > airMax
-  const liquidSuggested = liquidRequired || home.sqft === "4500_plus" || home.fullLoadKw > airMax
-  const cooling = override?.cooling ?? (liquidRequired ? "liquid" : "air")
-  const family = unitsFor(brand, cooling)
+  const liquidRequired = home.essentialKw > HOME_AIR_MAX_KW
+  const liquidSuggested = liquidRequired || home.sqft === "4500_plus" || home.fullLoadKw > HOME_AIR_MAX_KW
+  const recommendedKw = recommendResidentialKw(home)
+  const unitKw = override?.kw != null ? nearestResidentialKw(override.kw) : recommendedKw
+  const cooling = preferredCooling(unitKw)
+  const resolved = resolveCatalogUnit(brand, unitKw)
   const forced = cooling === "air" ? home.loads.filter((load) => load.forceShedOnAir) : []
-  const forcedIds = new Set(forced.map((load) => load.id))
-  const wanted = roundKw(
-    home.baseKw + home.loads.filter((load) => !forcedIds.has(load.id)).reduce((sum, load) => sum + load.kw, 0),
-  )
-  let unit = smallestUnit(family, wanted)
-  if (override?.kw != null) {
-    const picked = family.find((candidate) => candidate.kw === override.kw)
-    if (picked) unit = picked
-  }
-  const fitted = fitLoads(unit.kw, home.baseKw, home.loads, forced)
+  const fitted = fitLoads(unitKw, home.baseKw, home.loads, forced)
   const sheds: ShedLoad[] = fitted.shed.map((load) => ({
     id: load.id,
     label: load.label,
@@ -250,7 +266,7 @@ export function planStandby(
   }))
   const heatNotCovered = sheds.some((load) => load.id === "furnace")
   const dualAtsRequired = answers.serviceAmps === "400"
-  const serviceUpgradeRequired = answers.serviceAmps === "100" && unit.kw > 14
+  const serviceUpgradeRequired = answers.serviceAmps === "100" && unitKw > 18
 
   const explanations: string[] = []
   if (home.acAssumed) {
@@ -258,16 +274,19 @@ export function planStandby(
   }
   if (liquidRequired && cooling === "liquid") {
     explanations.push(
-      `The essential load is about ${home.essentialKw} kW, past the largest ${airMax} kW air-cooled ${brand === "kohler" ? "Kohler" : "Generac"}. NEC 702.4 needs a liquid-cooled unit so the generator is not overloaded.`,
+      `The essential load is about ${home.essentialKw} kW, past the 26 kW home sizes. NEC 702.4 needs the 48 kW liquid-cooled unit so the generator is not overloaded.`,
     )
   } else if (sheds.length > 0) {
     explanations.push(
-      `NEC 702.4 lets us set a ${unit.kw} kW generator and automatically pause heavy appliances instead of sizing for every load at once.`,
+      `NEC 702.4 lets us set a ${unitKw} kW generator and automatically pause heavy appliances instead of sizing for every load at once.`,
     )
   } else {
     explanations.push(
-      `This ${unit.kw} kW unit covers the calculated load without load shedding, which satisfies NEC 702.4.`,
+      `This ${unitKw} kW unit covers the calculated load without load shedding, which satisfies NEC 702.4.`,
     )
+  }
+  if (resolved.note) {
+    explanations.push(resolved.note)
   }
   if (dualAtsRequired) {
     explanations.push(
@@ -281,7 +300,7 @@ export function planStandby(
   }
   if (serviceUpgradeRequired) {
     explanations.push(
-      "The main service is 100A. A standby larger than 14 kW needs a 200A service so the transfer switch has a legal place to land.",
+      "The main service is 100A. A standby larger than 18 kW needs a 200A service so the transfer switch has a legal place to land.",
     )
   }
   if (home.acCount >= 3) {
@@ -296,15 +315,18 @@ export function planStandby(
     explanations.push("Electric heat does not fit on this generator. It will not run during an outage unless you step up in size.")
   }
   if (cooling === "air" && liquidRequired) {
-    explanations.push("Air-cooled is below the liquid-cooled size this home's essential load calls for.")
+    explanations.push("This air-cooled size is below the 48 kW unit this home's essential load calls for.")
   }
 
   return {
     brand,
     cooling,
-    unitKw: unit.kw,
-    unitName: unit.name,
-    electricalOnly: unit.electricalOnly === true,
+    unitKw,
+    unitName: resolved.unit.name,
+    catalogKw: resolved.unit.kw,
+    catalogPrice: resolved.unit.price,
+    catalogNote: resolved.note,
+    electricalOnly: resolved.unit.electricalOnly === true,
     baseKw: home.baseKw,
     essentialKw: home.essentialKw,
     fullLoadKw: home.fullLoadKw,

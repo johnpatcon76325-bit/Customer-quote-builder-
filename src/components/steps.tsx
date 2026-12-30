@@ -1,8 +1,7 @@
 import { useState } from "react"
-import { ADDONS, GENERATORS } from "../lib/catalog.ts"
+import { ADDONS, RESIDENTIAL_KW, preferredCooling, resolveCatalogUnit } from "../lib/catalog.ts"
 import { compressImage } from "../lib/compress-image.ts"
-import { formatPriceRange, formatWholeDollars, roundToWholeDollars } from "../lib/range.ts"
-import { toCents } from "../lib/money.ts"
+import { formatPriceRange } from "../lib/range.ts"
 import {
   AC_CHOICES,
   CITY_CHOICES,
@@ -17,7 +16,7 @@ import {
   TRENCH_CHOICES,
 } from "../lib/options.ts"
 import { buildQuote, type Quote } from "../lib/quote.ts"
-import type { Answers, Cooling, Lead } from "../lib/types.ts"
+import type { Answers, Lead } from "../lib/types.ts"
 import { BreakerSketch, Field, Note, OptionButton, SectionTitle, controlClass } from "./ui.tsx"
 
 function set<K extends keyof Answers>(onChange: (patch: Partial<Answers>) => void, key: K, value: Answers[K]) {
@@ -240,7 +239,7 @@ export function StepHome({ answers, onChange }: { answers: Answers; onChange: (p
               </Note>
             ) : answers.serviceAmps === "100" ? (
               <Note>
-                A single 100A main is common in older homes. Standby units 14 kW and under can land on that service. Anything larger adds a 200A service upgrade so the transfer switch has a legal place to land.
+                A single 100A main is common in older homes. An 18 kW standby can land on that service. Anything larger adds a 200A service upgrade so the transfer switch has a legal place to land.
               </Note>
             ) : answers.serviceAmps === "unsure" ? (
               <Note>
@@ -350,7 +349,9 @@ function SizingCard({ quote }: { quote: Quote }) {
   return (
     <Note tone={sheds || kohler.dualAtsRequired ? "warn" : "good"}>
       <p className="font-semibold">
-        Kohler lands on {kohler.unitKw} kW {kohler.cooling === "liquid" ? "liquid-cooled" : "air-cooled"}. Generac lands on {generac.unitKw} kW {generac.cooling === "liquid" ? "liquid-cooled" : "air-cooled"}.
+        Kohler lands on {kohler.unitKw} kW {kohler.cooling === "liquid" ? "liquid-cooled" : "air-cooled"}
+        {kohler.catalogKw !== kohler.unitKw ? `, quoted as the ${kohler.catalogKw} kW catalog unit` : ""}. Generac lands on {generac.unitKw} kW {generac.cooling === "liquid" ? "liquid-cooled" : "air-cooled"}
+        {generac.catalogKw !== generac.unitKw ? `, quoted as the ${generac.catalogKw} kW catalog unit` : ""}. Home sizes are 18, 20, 24, 26, and 48 kW.
       </p>
       <ul className="mt-2 space-y-1">
         {kohler.explanations.slice(0, 4).map((line) => (
@@ -469,7 +470,7 @@ function PhotoSlot({
         <label className="flex min-h-28 cursor-pointer flex-col justify-center px-4 py-4">
           <span className="text-[17px] font-semibold">{label}</span>
           <span className="mt-1 text-sm text-[#ddd]">{hint}</span>
-          <span className="btn-primary mt-3 inline-flex min-h-11 items-center justify-center rounded-full px-4 text-sm font-bold">
+          <span className="btn-primary mt-3 inline-flex min-h-11 scroll-mb-40 items-center justify-center rounded-full px-4 text-sm font-bold">
             {busy ? "Compressing…" : "Take photo"}
           </span>
           <input
@@ -510,10 +511,7 @@ function PhotoSlot({
 export function StepPackage({ answers, onChange, quote }: { answers: Answers; onChange: (patch: Partial<Answers>) => void; quote: Quote }) {
   const brand = answers.brand ?? "kohler"
   const recommended = brand === "generac" ? quote.generac : quote.kohler
-  const cooling: Cooling = answers.coolingOverride ?? recommended?.cooling ?? "air"
   const active = quote.active
-  const units = brand === "portable" ? [] : GENERATORS[brand][cooling]
-  const liquidSuggested = Boolean(quote.kohler?.liquidSuggested || quote.generac?.liquidSuggested)
 
   function chooseBrand(next: Answers["brand"]) {
     onChange({ brand: next, coolingOverride: null, kwOverride: null })
@@ -522,24 +520,25 @@ export function StepPackage({ answers, onChange, quote }: { answers: Answers; on
   const kohlerPrice = buildQuote({ ...answers, brand: "kohler", coolingOverride: null, kwOverride: null }).totalCents
   const generacPrice = buildQuote({ ...answers, brand: "generac", coolingOverride: null, kwOverride: null }).totalCents
   const portablePrice = buildQuote({ ...answers, brand: "portable" }).totalCents
+  const rangeFor = (patch: Partial<Answers>) => formatPriceRange(buildQuote({ ...answers, ...patch }).totalCents)
 
   return (
     <div>
       <SectionTitle eyebrow="Step 6 of 6" title="Pick a package">
-        Compare the recommended air-cooled installs. Liquid-cooled is there for larger homes, and a portable interlock is the budget path.
+        Compare the recommended home sizes: 18, 20, 24, 26, and 48 kW. A portable interlock is the budget path.
       </SectionTitle>
       <div className="space-y-6">
         <div className="grid gap-2">
           <OptionButton
             selected={brand === "kohler" && answers.brand !== "portable"}
-            title="Kohler air-cooled"
+            title="Kohler"
             detail={quote.kohler ? `${quote.kohler.unitKw} kW recommended` : ""}
             badge={formatPriceRange(kohlerPrice)}
             onClick={() => chooseBrand("kohler")}
           />
           <OptionButton
             selected={brand === "generac"}
-            title="Generac air-cooled"
+            title="Generac"
             detail={quote.generac ? `${quote.generac.unitKw} kW recommended` : ""}
             badge={formatPriceRange(generacPrice)}
             onClick={() => chooseBrand("generac")}
@@ -559,46 +558,44 @@ export function StepPackage({ answers, onChange, quote }: { answers: Answers; on
               selected={answers.portableAmps === 30}
               title="30A inlet and interlock"
               detail={ADDONS.portable30.name}
-              badge="$850"
+              badge={rangeFor({ brand: "portable", portableAmps: 30 })}
               onClick={() => onChange({ portableAmps: 30 })}
             />
             <OptionButton
               selected={answers.portableAmps === 50}
               title="50A inlet, cord, and permit"
               detail={ADDONS.portable50.name}
-              badge="$1,200"
+              badge={rangeFor({ brand: "portable", portableAmps: 50 })}
               onClick={() => onChange({ portableAmps: 50 })}
             />
           </div>
         ) : (
           <>
-            <div className="grid gap-2">
-              <OptionButton
-                selected={cooling === "air"}
-                title="Air-cooled"
-                detail="Typical whole-home install"
-                onClick={() => onChange({ brand, coolingOverride: "air", kwOverride: null })}
-              />
-              <OptionButton
-                selected={cooling === "liquid"}
-                title="Liquid-cooled"
-                detail={liquidSuggested ? "Worth a look for this home" : "Quieter, longer runs"}
-                onClick={() => onChange({ brand, coolingOverride: "liquid", kwOverride: null })}
-              />
-            </div>
             <fieldset>
               <legend className="mb-2 text-sm font-semibold">Size</legend>
+              <p className="mb-2 text-sm text-[#ddd]">Choose any size. The recommended size is highlighted.</p>
               <div className="grid gap-2">
-                {units.map((unit) => (
-                  <OptionButton
-                    key={unit.kw}
-                    selected={active?.unitKw === unit.kw && active.cooling === cooling}
-                    title={`${unit.kw} kW`}
-                    detail={unit.kw === recommended?.unitKw && cooling === recommended.cooling ? "Recommended" : undefined}
-                    badge={formatWholeDollars(roundToWholeDollars(toCents(unit.price)))}
-                    onClick={() => onChange({ brand, coolingOverride: cooling, kwOverride: unit.kw })}
-                  />
-                ))}
+                {RESIDENTIAL_KW.map((kw) => {
+                  const brandKey = brand === "generac" ? "generac" : "kohler"
+                  const resolved = resolveCatalogUnit(brandKey, kw)
+                  const cooling = preferredCooling(kw)
+                  const recommendedSize = kw === recommended?.unitKw
+                  const coolingLabel = cooling === "liquid" ? "Liquid-cooled" : "Air-cooled"
+                  const catalogNote = resolved.exact
+                    ? coolingLabel
+                    : `${coolingLabel}. Price uses the ${resolved.unit.kw} kW catalog line`
+                  return (
+                    <OptionButton
+                      key={kw}
+                      selected={active?.unitKw === kw}
+                      recommended={recommendedSize}
+                      title={`${kw} kW`}
+                      detail={recommendedSize ? `Recommended. ${catalogNote}` : catalogNote}
+                      badge={rangeFor({ brand: brandKey, coolingOverride: cooling, kwOverride: kw })}
+                      onClick={() => onChange({ brand: brandKey, coolingOverride: cooling, kwOverride: kw })}
+                    />
+                  )
+                })}
               </div>
             </fieldset>
             <fieldset>
@@ -608,14 +605,14 @@ export function StepPackage({ answers, onChange, quote }: { answers: Answers; on
                   selected={answers.warranty === "standard_5"}
                   title="5-year standard"
                   detail={brand === "kohler" ? ADDONS.kohlerWarranty5.name : ADDONS.generacWarranty5.name}
-                  badge="$0"
+                  badge={rangeFor({ warranty: "standard_5" })}
                   onClick={() => onChange({ warranty: "standard_5" })}
                 />
                 <OptionButton
                   selected={answers.warranty === "extended_10"}
                   title="10-year extended"
                   detail={brand === "kohler" ? ADDONS.kohlerWarranty10.name : ADDONS.generacWarranty10.name}
-                  badge={brand === "kohler" ? "$1,000" : "$1,100"}
+                  badge={rangeFor({ warranty: "extended_10" })}
                   onClick={() => onChange({ warranty: "extended_10" })}
                 />
               </div>
@@ -628,14 +625,14 @@ export function StepPackage({ answers, onChange, quote }: { answers: Answers; on
                   selected={answers.monitoring === "hardwired"}
                   title="Hardwired"
                   detail={brand === "kohler" ? ADDONS.kohlerMonitorHardwired.name : "Hardwired Monitoring"}
-                  badge="$135"
+                  badge={rangeFor({ monitoring: "hardwired" })}
                   onClick={() => onChange({ monitoring: "hardwired" })}
                 />
                 <OptionButton
                   selected={answers.monitoring === "cellular"}
                   title="Cellular"
                   detail={brand === "kohler" ? ADDONS.kohlerMonitorCellular.name : "Cellular Monitoring"}
-                  badge="$399"
+                  badge={rangeFor({ monitoring: "cellular" })}
                   onClick={() => onChange({ monitoring: "cellular" })}
                 />
               </div>
@@ -644,7 +641,7 @@ export function StepPackage({ answers, onChange, quote }: { answers: Answers; on
               selected={answers.coldWeather}
               title="Cold weather kit"
               detail={brand === "kohler" ? ADDONS.kohlerColdWeather.name : ADDONS.generacColdWeather.name}
-              badge="$650"
+              badge={rangeFor({ coldWeather: true })}
               onClick={() => onChange({ coldWeather: !answers.coldWeather })}
             />
           </>
@@ -654,14 +651,14 @@ export function StepPackage({ answers, onChange, quote }: { answers: Answers; on
           selected={answers.surge}
           title="Whole-home surge protector"
           detail={ADDONS.surge.name}
-          badge="$350"
+          badge={rangeFor({ surge: true })}
           onClick={() => onChange({ surge: !answers.surge })}
         />
         <OptionButton
           selected={answers.emp}
           title="EMP shield"
           detail={ADDONS.emp.name}
-          badge="$595"
+          badge={rangeFor({ emp: true })}
           onClick={() => onChange({ emp: !answers.emp })}
         />
         {quote.warnings.length > 0 ? (
