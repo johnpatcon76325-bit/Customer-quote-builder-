@@ -143,9 +143,13 @@ export function buildTakeoff(answers: Answers, quote: Quote): TakeoffSheet {
       line("portable-pvc-fittings", "Conduit", '1" PVC fittings kit', 1, "kit", "LB, adapters, couplings, straps.", "One fittings kit for a short inlet run"),
     )
   } else {
-    const unitName = quote.active?.unitName ?? "Standby generator"
     const gear = generatorGear(quote.active?.unitKw ?? null)
-    lines.push(line("generator", "Equipment", unitName, 1, "ea", generatorLabel(answers, quote), "One generator matching the selected package"))
+    const selectedGenerator = generatorLabel(answers, quote)
+    const catalogDetail =
+      quote.active?.catalogNote ??
+      quote.active?.unitName ??
+      "Standby generator"
+    lines.push(line("generator", "Equipment", selectedGenerator, 1, "ea", catalogDetail, "One generator matching the selected package"))
     lines.push(
       line(
         "gen-breaker",

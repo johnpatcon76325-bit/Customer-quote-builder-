@@ -581,7 +581,9 @@ export function StepPackage({ answers, onChange, quote }: { answers: Answers; on
                   const cooling = preferredCooling(kw)
                   const recommendedSize = kw === recommended?.unitKw
                   const coolingLabel = cooling === "liquid" ? "Liquid-cooled" : "Air-cooled"
-                  const catalogNote = resolved.exact ? coolingLabel : `Quoted as ${resolved.unit.kw} kW, ${coolingLabel.toLowerCase()}`
+                  const catalogNote = resolved.exact
+                    ? coolingLabel
+                    : `${coolingLabel}. Price uses the ${resolved.unit.kw} kW catalog line`
                   return (
                     <OptionButton
                       key={kw}

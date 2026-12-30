@@ -18,6 +18,7 @@ describe("tech takeoff quantities", () => {
     const quote = buildQuote(answers)
     const sheet = buildTakeoff(answers, quote)
     expect(sheet.generatorKw).toBe(quote.active?.unitKw)
+    expect(sheet.lines.find((entry) => entry.id === "generator")?.name).toContain(`${quote.active?.unitKw} kW`)
     expect(sheet.atsAmps).toBe(200)
     expect(sheet.atsCount).toBe(1)
     expect(sheet.panelDistanceFt).toBe(30)
@@ -74,8 +75,15 @@ describe("tech takeoff quantities", () => {
     const twenty = answered({ brand: "kohler", sqft: "2000_3000", electricalRun: "le_15" })
     const twentySheet = buildTakeoff(twenty, buildQuote(twenty))
     expect(twentySheet.generatorKw).toBe(20)
+    expect(twentySheet.lines.find((entry) => entry.id === "generator")?.name).toBe("20 kW Kohler air-cooled")
     expect(twentySheet.generatorBreakerAmps).toBe(100)
     expect(twentySheet.lines.find((entry) => entry.id === "gen-wire-hot")?.name).toContain("3 AWG Cu")
+
+    const twentyFour = answered({ brand: "kohler", sqft: "3000_4500", electricalRun: "le_15" })
+    const twentyFourSheet = buildTakeoff(twentyFour, buildQuote(twentyFour))
+    expect(twentyFourSheet.generatorKw).toBe(24)
+    expect(twentyFourSheet.lines.find((entry) => entry.id === "generator")?.name).toBe("24 kW Kohler air-cooled")
+    expect(twentyFourSheet.generatorBreakerAmps).toBe(100)
 
     const fortyEight = answered({
       brand: "kohler",
